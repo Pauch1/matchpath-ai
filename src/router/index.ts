@@ -140,3 +140,21 @@ router.beforeEach(async (to) => {
 });
 
 export default router;
+{
+  path: '/admin/dashboard',
+  component: () =>
+    import('@/pages/dashboards/AdminDostDashboard.vue'),
+  meta: {
+    requiresAuth: true,
+    roles: ['admin']
+  }
+},
+{
+  path: '/dost/dashboard',
+  component: () =>
+    import('@/pages/dashboards/AdminDostDashboard.vue'),
+  meta: {
+    requiresAuth: true,
+    roles: ['dost']
+  }
+}
