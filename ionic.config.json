@@ -1,0 +1,7 @@
+{
+  "name": "dost-techassist-ai",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "vue-vite"
+}
