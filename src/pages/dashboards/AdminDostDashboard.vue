@@ -119,30 +119,30 @@
                       <ion-icon :icon="businessOutline" />
                     </div>
                   </div>
-                  <h2>—</h2>
+                  <h2>{{ summary?.businessCount ?? '—' }}</h2>
                   <p>Registered businesses</p>
                 </div>
 
                 <div class="stat-card">
                   <div class="stat-top">
-                    <span>Pending Assessments</span>
+                    <span>Pending Reviews</span>
                     <div class="stat-icon orange">
                       <ion-icon :icon="timeOutline" />
                     </div>
                   </div>
-                  <h2>—</h2>
-                  <p>Awaiting review</p>
+                  <h2>{{ summary?.pendingReviews ?? '—' }}</h2>
+                  <p>Recommendations awaiting DOST review</p>
                 </div>
 
                 <div class="stat-card">
                   <div class="stat-top">
-                    <span>Completed Assessments</span>
+                    <span>Assessments</span>
                     <div class="stat-icon green">
                       <ion-icon :icon="checkmarkCircleOutline" />
                     </div>
                   </div>
-                  <h2>—</h2>
-                  <p>Completed records</p>
+                  <h2>{{ summary?.assessmentCount ?? '—' }}</h2>
+                  <p>Submitted by MSMEs</p>
                 </div>
 
                 <div class="stat-card">
@@ -152,7 +152,7 @@
                       <ion-icon :icon="hardwareChipOutline" />
                     </div>
                   </div>
-                  <h2>—</h2>
+                  <h2>{{ summary?.recommendationCount ?? '—' }}</h2>
                   <p>Recommendations generated</p>
                 </div>
 
@@ -170,29 +170,30 @@
                     <ion-icon :icon="analyticsOutline" />
                   </div>
 
-                  <div class="empty-state">
+                  <div v-if="summary" class="overview-stats">
+                    <div><strong>{{ summary.averageScore }}%</strong><span>Average readiness score</span></div>
+                    <div><strong>{{ summary.approvedReviews }}</strong><span>Approved recommendations</span></div>
+                    <div><strong>{{ summary.pendingReviews }}</strong><span>Awaiting your review</span></div>
+                  </div>
+                  <div v-else class="empty-state">
                     <ion-icon :icon="barChartOutline" />
                     <h4>No assessment data yet</h4>
-                    <p>
-                      Assessment statistics will be displayed once
-                      MSME records are available.
-                    </p>
+                    <p>Assessment statistics will be displayed once MSME records are available.</p>
                   </div>
                 </section>
 
                 <section class="content-card activity-card">
                   <div class="card-heading">
                     <div>
-                      <h3>Recent Activities</h3>
-                      <p>Latest platform activities.</p>
+                      <h3>Case Tracking</h3>
+                      <p>Expert referrals in progress.</p>
                     </div>
                     <ion-icon :icon="pulseOutline" />
                   </div>
 
-                  <div class="empty-state compact">
-                    <ion-icon :icon="documentTextOutline" />
-                    <h4>No recent activities</h4>
-                    <p>Activities will appear here.</p>
+                  <div class="overview-stats">
+                    <div><strong>{{ summary?.openCases ?? '—' }}</strong><span>Open cases</span></div>
+                    <div><strong>{{ summary?.caseCount ?? '—' }}</strong><span>Total cases</span></div>
                   </div>
                 </section>
 
@@ -244,7 +245,7 @@
 
                   <button
                     class="quick-card"
-                    @click="setPage('Reports')"
+                    @click="router.push('/reports')"
                   >
                     <div class="quick-icon green">
                       <ion-icon :icon="documentTextOutline" />
@@ -258,7 +259,22 @@
 
             </template>
 
-            <!-- Placeholder for other modules -->
+            <!-- Working modules -->
+            <section v-else-if="panel" class="content-card module-panel">
+              <component :is="panel" />
+            </section>
+
+            <section v-else-if="activePage === 'My Profile'" class="content-card module-panel">
+              <h3>My Profile</h3>
+              <div class="profile-lines">
+                <div><span>Name</span><strong>{{ profile?.fullName }}</strong></div>
+                <div><span>Email</span><strong>{{ profile?.email }}</strong></div>
+                <div><span>Organization</span><strong>{{ profile?.organization }}</strong></div>
+                <div><span>Role</span><strong>{{ roleLabel }}</strong></div>
+                <div><span>Status</span><strong>{{ profile?.status }}</strong></div>
+              </div>
+            </section>
+
             <section v-else class="content-card module-placeholder">
               <div class="placeholder-icon">
                 <ion-icon :icon="currentIcon" />
@@ -285,7 +301,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, type Component } from 'vue';
 import { useRouter } from 'vue-router';
 
 import {
@@ -312,11 +328,19 @@ import {
   analyticsOutline,
   barChartOutline,
   pulseOutline,
-  bulbOutline
+  bulbOutline,
+  chatbubblesOutline,
+  libraryOutline
 } from 'ionicons/icons';
 
 import { auth } from '@/firebase';
 import { getUserProfile, logoutUser } from '@/services/authService';
+import { getReportSummary } from '@/services/workspaceService';
+import MsmeTable from '@/components/staff/MsmeTable.vue';
+import AssessmentTable from '@/components/staff/AssessmentTable.vue';
+import RecommendationReview from '@/components/staff/RecommendationReview.vue';
+import CaseManager from '@/components/staff/CaseManager.vue';
+import UserManagement from '@/components/staff/UserManagement.vue';
 
 import type { UserProfile } from '@/types/auth';
 
@@ -325,6 +349,7 @@ const router = useRouter();
 const profile = ref<UserProfile | null>(null);
 const activePage = ref('Dashboard');
 const mobileMenu = ref(false);
+const summary = ref<Awaited<ReturnType<typeof getReportSummary>> | null>(null);
 
 const role = computed(() => profile.value?.role || 'dost');
 
@@ -353,30 +378,45 @@ const initials = computed(() => {
     .toUpperCase();
 });
 
-const adminNavigation = [
+type NavItem = { label: string; icon: string; route?: string; badge?: string | number };
+
+const shared: NavItem[] = [
+  { label: 'Technical Assistant', icon: chatbubblesOutline, route: '/assistant' },
+  { label: 'Directory', icon: libraryOutline, route: '/directory' }
+];
+
+const adminNavigation: NavItem[] = [
   { label: 'Dashboard', icon: gridOutline },
   { label: 'User Management', icon: peopleOutline },
   { label: 'MSME Management', icon: businessOutline },
   { label: 'Assessments', icon: clipboardOutline },
   { label: 'Technology Recommendations', icon: hardwareChipOutline },
-  { label: 'Reports & Analytics', icon: analyticsOutline },
-  { label: 'Settings', icon: settingsOutline }
+  { label: 'Assigned Cases', icon: peopleOutline },
+  ...shared,
+  { label: 'Reports & Analytics', icon: analyticsOutline, route: '/reports' }
 ];
 
-const dostNavigation = [
+const dostNavigation: NavItem[] = [
   { label: 'Dashboard', icon: gridOutline },
   { label: 'MSME Applications', icon: businessOutline },
   { label: 'Assessments', icon: clipboardOutline },
   { label: 'Technology Recommendations', icon: hardwareChipOutline },
   { label: 'Assigned Cases', icon: peopleOutline },
-  { label: 'Reports', icon: documentTextOutline }
+  ...shared,
+  { label: 'Reports', icon: documentTextOutline, route: '/reports' }
 ];
 
-const navigation = computed(() => {
-  return role.value === 'admin'
-    ? adminNavigation
-    : dostNavigation;
-});
+const navigation = computed(() => (role.value === 'admin' ? adminNavigation : dostNavigation));
+
+const PANELS: Record<string, Component> = {
+  'User Management': UserManagement,
+  'MSME Management': MsmeTable,
+  'MSME Applications': MsmeTable,
+  Assessments: AssessmentTable,
+  'Technology Recommendations': RecommendationReview,
+  'Assigned Cases': CaseManager
+};
+const panel = computed(() => PANELS[activePage.value]);
 
 const currentIcon = computed(() => {
   return navigation.value.find(
@@ -389,7 +429,11 @@ function setPage(page: string) {
   mobileMenu.value = false;
 }
 
-function navigate(item: { label: string }) {
+function navigate(item: NavItem) {
+  if (item.route) {
+    router.push(item.route);
+    return;
+  }
   setPage(item.label);
 }
 
@@ -418,11 +462,20 @@ onMounted(async () => {
     ) {
       await logoutUser();
       await router.replace('/login');
+      return;
     }
+
   } catch (error) {
     console.error('Dashboard loading error:', error);
     await logoutUser();
     await router.replace('/login');
+    return;
+  }
+
+  try {
+    summary.value = await getReportSummary(true);
+  } catch (error) {
+    console.error('Could not load dashboard statistics:', error);
   }
 });
 </script>
@@ -1029,4 +1082,15 @@ onMounted(async () => {
     padding: 14px;
   }
 }
+
+.overview-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; margin-top: 8px; }
+.overview-stats div { background: #f5f8fb; border-radius: 12px; padding: 16px; }
+.overview-stats strong { display: block; font-size: 28px; color: #102a43; }
+.overview-stats span { color: #718096; font-size: 13px; }
+.module-panel { padding: 22px; }
+.module-panel h3 { margin: 0 0 14px; color: #102a43; }
+.profile-lines { display: grid; }
+.profile-lines div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #edf1f5; }
+.profile-lines span { color: #718096; }
+.profile-lines strong { color: #102a43; }
 </style>

@@ -121,3 +121,8 @@ export async function logoutUser() {
 export async function resetPassword(email: string) {
   await sendPasswordResetEmail(auth, email.trim());
 }
+
+export async function getCurrentProfile(): Promise<UserProfile | null> {
+  const user = auth.currentUser;
+  return user ? getUserProfile(user.uid) : null;
+}

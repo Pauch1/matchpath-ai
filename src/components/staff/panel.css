@@ -1,0 +1,28 @@
+.panel { display: grid; gap: 16px; }
+.panel .bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.panel .search { flex: 1; min-width: 220px; padding: 10px 12px; border: 1px solid #cbd5e0; border-radius: 10px; font: inherit; background: #fff; color: #102a43; }
+.panel .card { background: #fff; border: 1px solid #e2eaf1; border-radius: 13px; padding: 18px; color: #102a43; }
+.panel .card h4 { margin: 0 0 4px; font-size: 16px; }
+.panel .muted { color: #718096; font-size: 13px; margin: 2px 0; }
+.panel .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.panel .chip { background: #eaf4fc; color: #1769aa; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+.panel .chip.green { background: #e8f6ee; color: #1b6b3a; }
+.panel .chip.red { background: #fdecec; color: #b42318; }
+.panel .chip.amber { background: #fff4e0; color: #9a5b00; }
+.panel table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.panel th, .panel td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #edf1f5; vertical-align: top; }
+.panel th { color: #718096; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+.panel .scroll { overflow-x: auto; }
+.panel textarea, .panel select, .panel input.f { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e0; border-radius: 9px; font: inherit; background: #fff; color: #102a43; box-sizing: border-box; }
+.panel label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.panel .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.panel .btn { border: 0; border-radius: 9px; padding: 9px 14px; font: inherit; font-weight: 600; cursor: pointer; background: #1769aa; color: #fff; }
+.panel .btn.ok { background: #1b7f4b; }
+.panel .btn.no { background: #b42318; }
+.panel .btn.ghost { background: #edf1f5; color: #102a43; }
+.panel .btn:disabled { opacity: .5; cursor: not-allowed; }
+.panel .err { color: #b42318; margin: 0; }
+.panel .okmsg { color: #1b6b3a; margin: 0; }
+.panel .empty { text-align: center; color: #718096; padding: 28px 10px; }
+.panel .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .panel .grid2 { grid-template-columns: 1fr; } }
