@@ -23,13 +23,16 @@
             <ion-badge :color="result.grounded ? 'success' : 'warning'">{{ result.mode === 'deepseek' ? 'DeepSeek · cited answer' : result.grounded ? 'Reference excerpts' : 'No matching reference' }}</ion-badge>
           </ion-card-header>
           <ion-card-content>
+            <section class="asked-question" aria-label="Question asked"><h2>Question asked</h2><p>{{ askedQuestion }}</p></section>
             <p class="answer">{{ result.answer }}</p>
-            <section v-if="result.sources.length" class="source-list" aria-label="Sources">
-              <h2>Sources</h2>
-              <ol><li v-for="(s, i) in result.sources" :key="i">
+            <section class="source-list" aria-label="Available references">
+              <h2>Available references</h2>
+              <ol v-if="result.sources.length"><li v-for="(s, i) in result.sources" :key="i">
                 <details><summary>{{ s.title }} <span v-if="s.source">· {{ s.source }}</span></summary><p v-if="s.excerpt">{{ s.excerpt }}</p></details>
               </li></ol>
+              <p v-else>No approved reference matched this question.</p>
             </section>
+            <ion-button router-link="/directory" fill="outline">Browse experts and programs</ion-button>
             <p class="disclaimer">This is guidance only. Confirm details with your DOST Provincial Office or a qualified expert.</p>
           </ion-card-content>
         </ion-card>
@@ -68,6 +71,7 @@ import { DASHBOARD_ROUTES } from '@/types/auth';
 import type { AssistantAnswer } from '@/types/workspace';
 
 const question = ref('');
+const askedQuestion = ref('');
 const asking = ref(false);
 const result = ref<AssistantAnswer | null>(null);
 const error = ref('');
@@ -79,10 +83,15 @@ const saved = ref('');
 const doc = reactive({ title: '', source: '', content: '' });
 
 async function ask() {
+  if (asking.value) return;
+  const submitted = question.value.trim();
+  if (submitted.length < 3) return;
   asking.value = true;
   error.value = '';
+  result.value = null;
   try {
-    result.value = await askAssistant(question.value.trim());
+    result.value = await askAssistant(submitted);
+    askedQuestion.value = submitted;
   } catch (e) {
     error.value = asError(e);
   } finally {
@@ -127,6 +136,8 @@ ion-card { margin: 18px 0; }
 .answer { white-space: pre-wrap; color: var(--ion-text-color) !important; }
 .disclaimer { font-size: 12px; color: var(--ion-color-medium); }
 .question-card ion-item { --padding-start: 0; }
+.asked-question { margin-bottom: 14px; }
+.asked-question h2 { font-size: 17px; }
 .source-list { margin-block: 16px; border-top: 1px solid var(--mp-border); }
 .source-list h2 { margin-top: 12px; }
 .source-list summary { cursor: pointer; padding-block: 6px; font-weight: 650; }

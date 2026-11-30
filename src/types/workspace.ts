@@ -15,6 +15,20 @@ export type BusinessProfile = {
   updatedAt: unknown;
 };
 
+export type GuidedAssessment = {
+  version: 1;
+  product: string;
+  process: string;
+  bottleneck: string;
+  equipment: string;
+  capacity: { amount: number; unit: string; period: string } | null;
+  availablePower: string;
+  workspace: string;
+  environmentalConditions: string[];
+  budgetPhp: number | null;
+  followUps: { id: string; question: string; answer: string; origin: 'question-bank' | 'deepseek' }[];
+};
+
 export type AssessmentAnswers = {
   digitalMaturity: number;
   inventoryManagement: string;
@@ -24,6 +38,7 @@ export type AssessmentAnswers = {
   connectivity: string;
   budgetRange: string;
   goals: string[];
+  guided?: GuidedAssessment;
 };
 
 export type AssessmentRecord = {

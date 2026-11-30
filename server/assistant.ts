@@ -2,11 +2,15 @@ import { Buffer } from 'node:buffer';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { answerFromReferences, chunk, rank } from '../src/services/assistantReferences.ts';
 import type { KnowledgeDoc } from '../src/types/workspace';
+import { generateAssessmentFollowUps, parseAssessmentFollowUpInput } from './assessmentFollowUps.ts';
 
 const BODY_LIMIT = 4096;
 const QUESTION_LIMIT = 600;
 const WINDOW_MS = 60_000;
 const QUESTIONS_PER_WINDOW = 8;
+const FOLLOW_UPS_PER_WINDOW = 4;
+const ASSISTANT_PATH = '/api/assistant';
+const FOLLOW_UP_PATH = '/api/assessment-follow-ups';
 const PROVIDER_URL = 'https://api.deepseek.com/chat/completions';
 type Fetch = typeof globalThis.fetch;
 
@@ -150,10 +154,68 @@ export function createAssistantHandler(config: AssistantConfig) {
   };
 }
 
+async function isActiveMsme(projectId: string, subject: string, authorization: string, fetcher: Fetch) {
+  const url = 'https://firestore.googleapis.com/v1/projects/' + projectId + '/databases/(default)/documents/users/' +
+    encodeURIComponent(subject) + '?mask.fieldPaths=role&mask.fieldPaths=status';
+  const response = await fetcher(url, {
+    headers: { Authorization: authorization },
+    redirect: 'error',
+    signal: AbortSignal.timeout(6_000)
+  });
+  if (response.status === 401 || response.status === 403 || response.status === 404) return false;
+  if (!response.ok) throw new Error('Account lookup failed');
+  const account = await response.json();
+  return account?.fields?.status?.stringValue === 'active' && account?.fields?.role?.stringValue === 'msme';
+}
+
+export function createAssessmentFollowUpsHandler(config: AssistantConfig) {
+  const { projectId, apiKey, model = 'deepseek-flash', fetcher = globalThis.fetch } = config;
+  const requests = new Map<string, { count: number; expiresAt: number }>();
+
+  return async (request: Request) => {
+    if (request.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 });
+    const authorization = request.headers.get('Authorization');
+    const subject = authorization?.startsWith('Bearer ') ? readSubject(authorization) : null;
+    if (!authorization || !subject || subject.includes('/') || subject === '.' || subject === '..') {
+      return Response.json({ error: 'Sign in to generate follow-up questions' }, { status: 401 });
+    }
+    if (!apiKey || !projectId || !/^[a-z0-9-]+$/.test(projectId)) return Response.json({ questions: [] });
+
+    let input: ReturnType<typeof parseAssessmentFollowUpInput>;
+    try {
+      const raw = await request.text();
+      if (Buffer.byteLength(raw) > BODY_LIMIT) return Response.json({ error: 'Assessment request exceeds the size limit' }, { status: 413 });
+      input = parseAssessmentFollowUpInput(JSON.parse(raw));
+    } catch {
+      input = null;
+    }
+    if (!input) return Response.json({ error: 'Use short business-only assessment details' }, { status: 400 });
+
+    try {
+      if (!await isActiveMsme(projectId, subject, authorization, fetcher)) {
+        return Response.json({ error: 'An active MSME account is required' }, { status: 403 });
+      }
+      const now = Date.now();
+      for (const [id, entry] of requests) if (entry.expiresAt <= now) requests.delete(id);
+      const window = requests.get(subject) ?? { count: 0, expiresAt: now + WINDOW_MS };
+      if (window.count >= FOLLOW_UPS_PER_WINDOW) return Response.json({ questions: [] });
+      window.count += 1;
+      requests.set(subject, window);
+      const questions = await generateAssessmentFollowUps(input, { fetcher, apiKey, model });
+      return Response.json({ questions });
+    } catch {
+      return Response.json({ error: 'Follow-up questions are unavailable' }, { status: 503 });
+    }
+  };
+}
+
 export function mountAssistant(config: AssistantConfig) {
-  const handle = createAssistantHandler(config);
+  const handleAssistant = createAssistantHandler(config);
+  const handleFollowUps = createAssessmentFollowUpsHandler(config);
   return async (request: IncomingMessage, response: ServerResponse, next: () => void) => {
-    if (request.url?.split('?')[0] !== '/api/assistant') return next();
+    const path = request.url?.split('?')[0];
+    if (path !== ASSISTANT_PATH && path !== FOLLOW_UP_PATH) return next();
+    const handle = path === FOLLOW_UP_PATH ? handleFollowUps : handleAssistant;
 
     let result: Response;
     try {
@@ -172,7 +234,7 @@ export function mountAssistant(config: AssistantConfig) {
         }
       }
       const authorization = request.headers.authorization;
-      result = await handle(new Request('http://localhost/api/assistant', {
+      result = await handle(new Request('http://localhost' + path, {
         method: request.method,
         headers: authorization ? { Authorization: authorization } : {},
         body: request.method === 'POST' ? Buffer.concat(chunks) : undefined

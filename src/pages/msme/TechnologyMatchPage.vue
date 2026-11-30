@@ -16,6 +16,11 @@
         <p v-if="error" role="alert" class="mp-feedback">{{ error }}</p>
         <workspace-skeleton v-if="initialLoading || (loading && !recommendations.length)" label="Loading technology matches" :cards="2" />
 
+        <details v-if="latest?.answers.guided" class="mp-detail assessment-details">
+          <summary>View assessment answers</summary>
+          <assessment-facts :assessment="latest.answers.guided" :budget-label="budgetLabels[latest.answers.budgetRange]" />
+        </details>
+
         <!-- Pathway -->
         <ion-card v-if="pathway.length">
           <ion-card-header>
@@ -81,10 +86,11 @@
 
 <script setup lang="ts">
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
+import AssessmentFacts from '@/components/AssessmentFacts.vue';
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import {
-  IonPage, IonContent, IonButton,
+  IonPage, IonContent, IonButton, onIonViewWillEnter,
   IonText, IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent, IonBadge
 } from '@ionic/vue';
 import { buildPathway } from '@/services/matchingEngine';
@@ -99,6 +105,7 @@ const loading = ref(false);
 const initialLoading = ref(true);
 const error = ref('');
 
+const budgetLabels: Record<string, string> = { low: 'Below ₱10,000', medium: '₱10,000–₱50,000', high: 'Above ₱50,000' };
 const budgetText = {
   within: 'Within your stated budget.',
   stretch: 'Slightly above your stated budget; consider phasing.',
@@ -118,12 +125,14 @@ const pathway = computed(() =>
 );
 const totalWeeks = computed(() => pathway.value.at(-1)?.endWeek ?? 0);
 
-onMounted(async () => {
+onIonViewWillEnter(async () => {
+  initialLoading.value = true;
+  error.value = '';
   try {
     const [a, r] = await Promise.all([getMyAssessments(), getMyRecommendations()]);
     latest.value = a[0] || null;
-    // show only the latest assessment's matches
-    recommendations.value = latest.value ? r.filter((x) => x.assessmentId === latest.value!.id) : r;
+    const assessmentId = latest.value?.id;
+    recommendations.value = assessmentId ? r.filter((item) => item.assessmentId === assessmentId) : r;
     if (latest.value && !recommendations.value.length) await generate();
   } catch (e) {
     error.value = asError(e);
@@ -154,6 +163,9 @@ async function generate() {
 .content > p { color: var(--ion-color-medium); }
 ion-card { margin: 18px 0; }
 li { margin: 6px 0; }
+.assessment-details { margin-block: 16px; }
+.assessment-details summary { cursor: pointer; font-weight: 650; min-height: 31px; }
+.assessment-details[open] summary { margin-bottom: 10px; }
 .match-next { padding: 12px; background: var(--mp-accent-soft); border-radius: 8px; }
 .badges { font-variant-numeric: tabular-nums; }
 .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }

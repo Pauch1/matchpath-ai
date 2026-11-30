@@ -1,31 +1,440 @@
 <template>
-<ion-page><workspace-header title="Business assessment" back-href="/msme/dashboard" />
-<ion-content class="ion-padding"><div class="form-wrap"><header class="mp-intro"><h1>Digital readiness assessment</h1><p>Answer based on your current business practices. Your answers are used to calculate a readiness indicator and suggest possible technologies.</p></header>
-<fieldset class="mp-form-section"><legend>Current practices</legend><ion-list>
-<ion-item><ion-select label="How would you rate your digital maturity?" label-placement="stacked" v-model="a.digitalMaturity"><ion-select-option :value="1">1 — Beginner</ion-select-option><ion-select-option :value="2">2 — Basic</ion-select-option><ion-select-option :value="3">3 — Developing</ion-select-option><ion-select-option :value="4">4 — Advanced</ion-select-option><ion-select-option :value="5">5 — Highly digital</ion-select-option></ion-select></ion-item>
-<ion-item><ion-select label="How do you manage inventory?" label-placement="stacked" v-model="a.inventoryManagement"><ion-select-option value="manual">Manual / paper</ion-select-option><ion-select-option value="spreadsheet">Spreadsheet</ion-select-option><ion-select-option value="software">Dedicated software</ion-select-option><ion-select-option value="na">Not applicable</ion-select-option></ion-select></ion-item>
-<ion-item><ion-select label="How do you record finances?" label-placement="stacked" v-model="a.accountingMethod"><ion-select-option value="manual">Manual records</ion-select-option><ion-select-option value="spreadsheet">Spreadsheet</ion-select-option><ion-select-option value="software">Accounting software</ion-select-option></ion-select></ion-item>
-<ion-item><ion-select label="What is your online presence?" label-placement="stacked" v-model="a.onlinePresence"><ion-select-option value="none">None</ion-select-option><ion-select-option value="social">Social media only</ion-select-option><ion-select-option value="website">Website</ion-select-option><ion-select-option value="ecommerce">E-commerce store</ion-select-option></ion-select></ion-item>
-</ion-list></fieldset>
-<fieldset class="mp-form-section"><legend>Resources and priorities</legend><ion-list>
-<ion-item><ion-select label="Internet connectivity" label-placement="stacked" v-model="a.connectivity"><ion-select-option value="limited">Limited / unreliable</ion-select-option><ion-select-option value="reliable">Reliable</ion-select-option><ion-select-option value="none">No internet access</ion-select-option></ion-select></ion-item>
-<ion-item><ion-select label="Available technology budget" label-placement="stacked" v-model="a.budgetRange"><ion-select-option value="low">Below ₱10,000</ion-select-option><ion-select-option value="medium">₱10,000–₱50,000</ion-select-option><ion-select-option value="high">Above ₱50,000</ion-select-option><ion-select-option value="unknown">Not yet determined</ion-select-option></ion-select></ion-item>
-<ion-item><ion-select label="Business challenges (select multiple)" label-placement="stacked" v-model="a.productionChallenges" multiple interface="alert"><ion-select-option value="inventory">Inventory tracking</ion-select-option><ion-select-option value="quality">Product / service quality</ion-select-option><ion-select-option value="slow">Slow or repetitive processes</ion-select-option><ion-select-option value="marketing">Finding customers</ion-select-option><ion-select-option value="records">Managing records</ion-select-option></ion-select></ion-item>
-<ion-item><ion-select label="Business goals (select multiple)" label-placement="stacked" v-model="a.goals" multiple interface="alert"><ion-select-option value="productivity">Improve productivity</ion-select-option><ion-select-option value="sales">Increase sales</ion-select-option><ion-select-option value="quality">Improve quality</ion-select-option><ion-select-option value="data">Improve business data</ion-select-option><ion-select-option value="online">Expand online</ion-select-option></ion-select></ion-item>
-</ion-list></fieldset>
-<ion-text color="danger" v-if="error">{{error}}</ion-text><ion-text color="success" v-if="success">{{success}}</ion-text>
-<ion-button expand="block" :disabled="saving" @click="submit">{{saving?'Submitting...':'Submit assessment'}}</ion-button>
-</div></ion-content></ion-page>
+  <ion-page>
+    <workspace-header title="Business assessment" back-href="/msme/dashboard" />
+    <ion-content class="ion-padding">
+      <main class="assessment">
+        <header class="mp-intro">
+          <h1>Business technology assessment</h1>
+          <p>Tell us what you make or offer, how you work, and what you want to improve.</p>
+        </header>
+
+        <workspace-skeleton v-if="loadingProfile" label="Loading business profile" :cards="1" />
+        <section v-else-if="!profile" class="mp-detail">
+          <h2>{{ profileError ? 'Business profile unavailable' : 'Set up your business profile' }}</h2>
+          <p v-if="profileError" role="alert">{{ profileError }}</p>
+          <p v-else>Save your basic business information before starting the assessment.</p>
+          <ion-button v-if="profileError" @click="loadProfile">Try again</ion-button>
+          <ion-button v-else router-link="/msme/business-profile">Set up business profile</ion-button>
+        </section>
+
+        <template v-else>
+          <ol class="steps" aria-label="Assessment progress">
+            <li v-for="(label, index) in stepTitles" :key="label" :aria-current="stage === index ? 'step' : undefined">
+              <span aria-hidden="true">{{ index + 1 }}</span> {{ label }}
+            </li>
+          </ol>
+
+          <form class="assessment-form" novalidate @submit.prevent="advance">
+            <section v-if="stage === 0" class="mp-detail">
+              <h2 ref="stageHeading" tabindex="-1">Business and goals</h2>
+              <p class="context">{{ profile.businessName }} · {{ industry }}</p>
+              <div class="fields">
+                <label>What is your main product or service?
+                  <input v-model.trim="base.product" required maxlength="120" placeholder="e.g. Dried mango packs">
+                </label>
+                <label>How do you make or deliver it today?
+                  <textarea v-model.trim="base.process" required maxlength="240" rows="3" placeholder="e.g. We slice, dry and pack the fruit in small batches." />
+                </label>
+                <label>What is the biggest problem you want to solve?
+                  <textarea v-model.trim="base.bottleneck" required maxlength="220" rows="3" placeholder="e.g. Drying times vary when the weather changes." />
+                </label>
+                <fieldset class="checks">
+                  <legend>Which areas are affected?</legend>
+                  <label v-for="item in challenges" :key="item.value">
+                    <input v-model="readiness.productionChallenges" type="checkbox" :value="item.value"> {{ item.label }}
+                  </label>
+                </fieldset>
+                <fieldset class="checks">
+                  <legend>What results would you like to see?</legend>
+                  <label v-for="item in goals" :key="item.value">
+                    <input v-model="readiness.goals" type="checkbox" :value="item.value"> {{ item.label }}
+                  </label>
+                </fieldset>
+              </div>
+            </section>
+
+            <section v-else-if="stage === 1" class="mp-detail">
+              <h2 ref="stageHeading" tabindex="-1">Operations and resources</h2>
+              <p class="context">Use estimates where helpful. Optional details can be left blank.</p>
+              <div class="fields">
+                <label>What equipment or tools do you use now?
+                  <input v-model.trim="base.equipment" maxlength="160" placeholder="e.g. Sun-drying racks and a manual sealer">
+                </label>
+                <fieldset class="capacity">
+                  <legend>How much can you produce or serve today?</legend>
+                  <div>
+                    <label>Amount<input v-model.number="base.capacityAmount" type="number" min="0" step="any" placeholder="e.g. 12"></label>
+                    <label>Unit<input v-model.trim="base.capacityUnit" maxlength="24" placeholder="e.g. kilograms"></label>
+                    <label>Time period
+                      <select v-model="base.capacityPeriod"><option value="">Select a period</option><option v-for="period in periods" :key="period">{{ period }}</option></select>
+                    </label>
+                  </div>
+                </fieldset>
+                <div class="field-grid">
+                  <label>Power available at the site
+                    <select v-model="base.availablePower"><option v-for="option in powerOptions" :key="option">{{ option }}</option></select>
+                  </label>
+                  <label>Space available for a new setup
+                    <select v-model="base.workspace"><option v-for="option in spaceOptions" :key="option">{{ option }}</option></select>
+                  </label>
+                </div>
+                <label v-if="!climateRelevant" class="condition-toggle">
+                  <input v-model="showSiteConditions" type="checkbox"> Site or weather conditions affect my operations
+                </label>
+                <fieldset v-if="climateRelevant || showSiteConditions" class="checks">
+                  <legend>Which site or seasonal conditions affect operations?</legend>
+                  <label v-for="item in siteConditions" :key="item">
+                    <input v-model="base.environmentalConditions" type="checkbox" :value="item"> {{ item }}
+                  </label>
+                </fieldset>
+                <div class="field-grid">
+                  <label>Estimated budget in pesos
+                    <input v-model.number="base.budgetPhp" type="number" min="0" step="1" placeholder="Leave blank if undecided">
+                  </label>
+                  <label v-if="base.budgetPhp === ''">Budget range, if known
+                    <select v-model="readiness.budgetRange"><option v-for="option in budgetOptions" :key="option.value" :value="option.value">{{ option.label }}</option></select>
+                  </label>
+                </div>
+                <fieldset class="readiness">
+                  <legend>Current digital practices</legend>
+                  <div class="field-grid">
+                    <label>Digital readiness
+                      <select v-model.number="readiness.digitalMaturity" required>
+                        <option :value="0">Select a level</option>
+                        <option v-for="(label, index) in maturityLevels" :key="label" :value="index + 1">{{ label }}</option>
+                      </select>
+                    </label>
+                    <label v-for="field in digitalFields" :key="field.key">{{ field.label }}
+                      <select v-model="readiness[field.key]" required>
+                        <option value="">Select an option</option>
+                        <option v-for="option in field.options" :key="option.value" :value="option.value">{{ option.label }}</option>
+                      </select>
+                    </label>
+                  </div>
+                </fieldset>
+                <div>
+                  <label class="condition-toggle"><input v-model="useDeepSeek" type="checkbox" aria-describedby="ai-question-note"> Use DeepSeek for additional questions</label>
+                  <p id="ai-question-note" class="context">DeepSeek can use your product, process, problem, and site conditions to suggest questions. Leave confidential details out of those fields.</p>
+                </div>
+              </div>
+            </section>
+
+            <section v-else-if="stage === 2" class="mp-detail">
+              <h2 ref="stageHeading" tabindex="-1">Follow-up questions</h2>
+              <p class="context">These optional questions help DOST understand your needs. Leave out personal details, passwords, and confidential information.</p>
+              <div v-if="guidedQuestions.length" class="follow-up-section">
+                <h3>{{ industry }} questions</h3>
+                <label v-for="item in guidedQuestions" :key="item.id">
+                  {{ item.question }}
+                  <small :id="'reason-' + item.id">{{ item.reason }}</small>
+                  <textarea v-model.trim="followUpAnswers[item.id]" :aria-describedby="'reason-' + item.id" maxlength="300" rows="2" />
+                </label>
+              </div>
+              <div v-if="useDeepSeek" class="follow-up-section">
+                <h3>DeepSeek follow-ups</h3>
+                <p v-if="aiStatus === 'loading'" role="status">Looking for useful follow-up questions…</p>
+                <p v-else-if="!aiQuestions.length" role="status">You can continue with the questions above.</p>
+                <label v-for="item in aiQuestions" :key="item.id">
+                  {{ item.question }}
+                  <small :id="'reason-' + item.id">{{ item.reason }}</small>
+                  <textarea v-model.trim="followUpAnswers[item.id]" :aria-describedby="'reason-' + item.id" maxlength="300" rows="2" />
+                </label>
+              </div>
+            </section>
+
+            <section v-else class="mp-detail">
+              <h2 ref="stageHeading" tabindex="-1">Review and submit</h2>
+              <p class="context">Review the information that will be included in your assessment.</p>
+              <assessment-facts :assessment="draftGuided" :budget-label="budgetLabel" />
+            </section>
+
+            <p v-if="error" class="mp-feedback" role="alert">{{ error }}</p>
+            <footer class="actions">
+              <ion-button v-if="stage > 0" type="button" fill="outline" :disabled="saving" @click="moveTo(stage - 1)">Back</ion-button>
+              <ion-button type="submit" :disabled="saving">{{ stage < 3 ? 'Continue' : saving ? 'Submitting…' : 'Submit assessment' }}</ion-button>
+            </footer>
+          </form>
+        </template>
+      </main>
+    </ion-content>
+  </ion-page>
 </template>
+
 <script setup lang="ts">
-import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
-import { reactive,ref } from 'vue';
+import { computed, nextTick, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { getBusinessProfile,submitAssessment,asError } from '@/services/workspaceService';
-import type { AssessmentAnswers } from '@/types/workspace';
-import { IonPage,IonContent,IonList,IonItem,IonSelect,IonSelectOption,IonButton,IonText } from '@ionic/vue';
-const a=reactive<AssessmentAnswers>({digitalMaturity:2,inventoryManagement:'manual',accountingMethod:'manual',onlinePresence:'none',productionChallenges:[],connectivity:'limited',budgetRange:'unknown',goals:[]});
-const router=useRouter();const saving=ref(false),error=ref(''),success=ref('');
-async function submit(){if(saving.value)return;saving.value=true;error.value='';success.value='';try{const profile=await getBusinessProfile();if(!profile)throw new Error('Please register your business profile first.');await submitAssessment({...a},profile.businessName,profile.industry);success.value='Assessment submitted. Opening your technology matches…';await router.push('/msme/technology-matching');}catch(e){error.value=asError(e)}finally{saving.value=false}}
+import { IonButton, IonContent, IonPage, onIonViewWillEnter, onIonViewWillLeave } from '@ionic/vue';
+import AssessmentFacts from '@/components/AssessmentFacts.vue';
+import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
+import { suggestAssessmentFollowUps } from '@/services/assessmentFollowUps';
+import { getAssessmentQuestions, type AssessmentFollowUp } from '@/services/assessmentQuestionBank';
+import { asError, getBusinessProfile, submitAssessment } from '@/services/workspaceService';
+import type { AssessmentAnswers, BusinessProfile, GuidedAssessment } from '@/types/workspace';
+
+const stepTitles = ['Business', 'Operations', 'Follow-ups', 'Review'];
+const maturityLevels = ['Beginner', 'Basic', 'Developing', 'Advanced', 'Highly digital'];
+const periods = ['Batch', 'Day', 'Week', 'Month', 'Season'];
+const powerOptions = ['Power supply not verified', 'Standard outlet available', 'Dedicated supply available', 'Power supply is unreliable', 'No mains power', 'Power is not relevant'];
+const spaceOptions = ['Space not yet confirmed', 'Dedicated space available', 'Shared workspace', 'Limited space', 'No physical setup needed'];
+const siteConditions = ['High humidity', 'Extreme heat', 'Heavy rain or flooding', 'Seasonal supply or demand', 'Limited water supply'];
+const options = (items: [string, string][]) => items.map(([value, label]) => ({ value, label }));
+const challenges = options([
+  ['inventory', 'Inventory tracking'], ['quality', 'Quality or consistency'], ['slow', 'Slow or repetitive work'],
+  ['marketing', 'Finding customers'], ['records', 'Managing records'], ['other', 'Another area']
+]);
+const goals = options([
+  ['productivity', 'Improve productivity'], ['sales', 'Increase sales'], ['quality', 'Improve quality'],
+  ['data', 'Improve business records'], ['online', 'Expand online']
+]);
+const budgetOptions = options([
+  ['unknown', 'Not yet determined'], ['low', 'Below ₱10,000'], ['medium', '₱10,000–₱50,000'], ['high', 'Above ₱50,000']
+]);
+const digitalFields: { key: 'inventoryManagement' | 'accountingMethod' | 'onlinePresence' | 'connectivity'; label: string; options: ReturnType<typeof options> }[] = [
+  { key: 'inventoryManagement', label: 'Inventory tracking', options: options([['manual', 'Paper or manual'], ['spreadsheet', 'Spreadsheet'], ['software', 'Dedicated software'], ['na', 'Not applicable']]) },
+  { key: 'accountingMethod', label: 'Financial records', options: options([['manual', 'Paper or manual'], ['spreadsheet', 'Spreadsheet'], ['software', 'Accounting software']]) },
+  { key: 'onlinePresence', label: 'Online presence', options: options([['none', 'None'], ['social', 'Social media'], ['website', 'Website'], ['ecommerce', 'E-commerce store']]) },
+  { key: 'connectivity', label: 'Internet connectivity', options: options([['limited', 'Limited or unreliable'], ['reliable', 'Reliable'], ['none', 'No connection']]) }
+];
+
+const router = useRouter();
+const profile = ref<BusinessProfile | null>(null);
+const profileError = ref('');
+const loadingProfile = ref(true);
+const saving = ref(false);
+const error = ref('');
+const stage = ref(0);
+const stageHeading = ref<HTMLHeadingElement | null>(null);
+const showSiteConditions = ref(false);
+const useDeepSeek = ref(true);
+const base = reactive({
+  product: '', process: '', bottleneck: '', equipment: '',
+  capacityAmount: '' as number | '', capacityUnit: '', capacityPeriod: '',
+  availablePower: powerOptions[0], workspace: spaceOptions[0],
+  environmentalConditions: [] as string[], budgetPhp: '' as number | ''
+});
+const readiness = reactive<AssessmentAnswers>({
+  digitalMaturity: 0, inventoryManagement: '', accountingMethod: '', onlinePresence: '',
+  productionChallenges: [], connectivity: '', budgetRange: 'unknown', goals: []
+});
+const followUpAnswers = reactive<Record<string, string>>({});
+const aiQuestions = ref<AssessmentFollowUp[]>([]);
+const aiStatus = ref<'idle' | 'loading' | 'ready'>('idle');
+let request: AbortController | undefined;
+let lastContext = '';
+let submitted = false;
+
+const industry = computed(() => profile.value?.industry?.trim() || 'Other');
+const climateRelevant = computed(() => /agriculture|food processing|manufacturing|tourism/i.test(industry.value));
+const environment = computed(() => climateRelevant.value || showSiteConditions.value ? base.environmentalConditions : []);
+const guidedQuestions = computed(() => getAssessmentQuestions(industry.value, readiness.productionChallenges));
+const capacity = computed<GuidedAssessment['capacity']>(() =>
+  typeof base.capacityAmount === 'number' && base.capacityUnit && base.capacityPeriod
+    ? { amount: base.capacityAmount, unit: base.capacityUnit, period: base.capacityPeriod }
+    : null
+);
+const budgetRange = computed(() => typeof base.budgetPhp !== 'number' ? readiness.budgetRange :
+  base.budgetPhp < 10_000 ? 'low' : base.budgetPhp <= 50_000 ? 'medium' : 'high'
+);
+const budgetLabel = computed(() => budgetOptions.find((option) => option.value === readiness.budgetRange)?.label);
+const answeredFollowUps = computed<GuidedAssessment['followUps']>(() =>
+  [
+    ...guidedQuestions.value.map((item) => ({ ...item, origin: 'question-bank' as const })),
+    ...aiQuestions.value.map((item) => ({ ...item, origin: 'deepseek' as const }))
+  ].filter((item) => followUpAnswers[item.id]?.trim()).map(({ id, question, origin }) =>
+    ({ id, question, origin, answer: followUpAnswers[id].trim() })
+  )
+);
+const draftGuided = computed<GuidedAssessment>(() => ({
+  version: 1,
+  product: base.product,
+  process: base.process,
+  bottleneck: base.bottleneck,
+  equipment: base.equipment,
+  capacity: capacity.value,
+  availablePower: base.availablePower,
+  workspace: base.workspace,
+  environmentalConditions: [...environment.value],
+  budgetPhp: typeof base.budgetPhp === 'number' ? base.budgetPhp : null,
+  followUps: answeredFollowUps.value
+}));
+
+async function loadProfile() {
+  loadingProfile.value = true;
+  profileError.value = '';
+  try {
+    profile.value = await getBusinessProfile();
+  } catch (e) {
+    profile.value = null;
+    profileError.value = asError(e);
+  } finally {
+    loadingProfile.value = false;
+  }
+}
+
+function resetForm() {
+  stage.value = 0;
+  error.value = '';
+  showSiteConditions.value = false;
+  useDeepSeek.value = true;
+  Object.assign(base, {
+    product: '', process: '', bottleneck: '', equipment: '', capacityAmount: '',
+    capacityUnit: '', capacityPeriod: '', availablePower: powerOptions[0],
+    workspace: spaceOptions[0], environmentalConditions: [], budgetPhp: ''
+  });
+  Object.assign(readiness, {
+    digitalMaturity: 0, inventoryManagement: '', accountingMethod: '', onlinePresence: '',
+    productionChallenges: [], connectivity: '', budgetRange: 'unknown', goals: []
+  });
+  Object.keys(followUpAnswers).forEach((id) => delete followUpAnswers[id]);
+  aiQuestions.value = [];
+  aiStatus.value = 'idle';
+  lastContext = '';
+}
+
+onIonViewWillEnter(() => {
+  if (submitted) {
+    resetForm();
+    submitted = false;
+  }
+  void loadProfile().then(() => {
+    if (profile.value && stage.value === 2 && useDeepSeek.value) void loadFollowUps();
+  });
+});
+onIonViewWillLeave(() => {
+  request?.abort();
+  if (aiStatus.value === 'loading') aiStatus.value = 'idle';
+});
+
+async function loadFollowUps() {
+  const context = {
+    industry: industry.value,
+    product: base.product,
+    process: base.process.slice(0, 200),
+    challenge: [base.bottleneck.slice(0, 115), environment.value.slice(0, 2).join(', '), base.availablePower].filter(Boolean).join('. ').slice(0, 200),
+    coveredQuestions: [
+      'Main product or service', 'Current process', 'Main bottleneck', 'Current equipment',
+      'Production or service volume', 'Available power', 'Space for equipment', 'Budget range',
+      ...guidedQuestions.value.map((item) => item.question)
+    ].map((question) => question.slice(0, 160))
+  };
+  const key = JSON.stringify(context);
+  if (key === lastContext) return;
+
+  request?.abort();
+  const current = new AbortController();
+  request = current;
+  for (const item of aiQuestions.value) delete followUpAnswers[item.id];
+  aiQuestions.value = [];
+  aiStatus.value = 'loading';
+  const suggestions = await suggestAssessmentFollowUps(context, current.signal);
+  if (current.signal.aborted) return;
+
+  const seen = new Set(guidedQuestions.value.map((item) => item.question.trim().toLowerCase()));
+  aiQuestions.value = suggestions.filter((item) => {
+    const label = item.question.trim().toLowerCase();
+    if (seen.has(label)) return false;
+    seen.add(label);
+    return true;
+  });
+  aiStatus.value = 'ready';
+  lastContext = key;
+}
+
+async function moveTo(next: number) {
+  if (stage.value === 2 && aiStatus.value === 'loading') {
+    request?.abort();
+    aiStatus.value = 'idle';
+  }
+  error.value = '';
+  stage.value = next;
+  await nextTick();
+  stageHeading.value?.focus();
+  if (next !== 2) return;
+  if (useDeepSeek.value) {
+    void loadFollowUps();
+  } else {
+    for (const item of aiQuestions.value) delete followUpAnswers[item.id];
+    aiQuestions.value = [];
+    lastContext = '';
+    aiStatus.value = 'idle';
+  }
+}
+
+async function advance() {
+  if (saving.value || !profile.value) return;
+  if (stage.value === 0 && (!base.product || !base.process || !base.bottleneck || !readiness.productionChallenges.length)) {
+    error.value = 'Enter your product or service, current process, and main problem. Select at least one affected area.';
+    return;
+  }
+  if (stage.value === 1) {
+    const anyCapacity = base.capacityAmount !== '' || base.capacityUnit || base.capacityPeriod;
+    if (anyCapacity && (!capacity.value || !Number.isFinite(capacity.value.amount) || capacity.value.amount < 0)) {
+      error.value = 'Enter an amount, unit, and time period for capacity, or leave all three blank.';
+      return;
+    }
+    if (base.budgetPhp !== '' && (!Number.isInteger(base.budgetPhp) || base.budgetPhp < 0)) {
+      error.value = 'Enter a whole-number budget in pesos, or leave it blank.';
+      return;
+    }
+    if (!readiness.digitalMaturity || digitalFields.some((field) => !readiness[field.key])) {
+      error.value = 'Choose an answer for each current digital practice.';
+      return;
+    }
+  }
+  if (stage.value < 3) {
+    await moveTo(stage.value + 1);
+    return;
+  }
+
+  saving.value = true;
+  error.value = '';
+  try {
+    await submitAssessment(
+      { ...readiness, budgetRange: budgetRange.value, guided: draftGuided.value },
+      profile.value.businessName, profile.value.industry
+    );
+    submitted = true;
+    await router.push('/msme/technology-matching');
+  } catch (e) {
+    error.value = asError(e);
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
-<style scoped>.form-wrap{max-width:760px;margin:20px auto;display:grid;gap:14px}.form-wrap>p{color:var(--ion-color-medium)}ion-item{margin-bottom:6px;--border-radius:10px}</style>
+
+<style scoped>
+.assessment { max-width: 800px; margin-inline: auto; }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0 0 16px; list-style: none; }
+.steps li { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 10px; color: var(--mp-muted); background: var(--mp-surface); border: 1px solid var(--mp-border); border-radius: 9px; font-size: 13px; font-weight: 650; }
+.steps span { display: grid; place-items: center; flex: 0 0 20px; height: 20px; border-radius: 50%; background: var(--mp-bg); font-variant-numeric: tabular-nums; }
+.steps li[aria-current="step"] { color: var(--mp-ink); border-color: var(--mp-accent); background: var(--mp-accent-soft); }
+.steps li[aria-current="step"] span { background: var(--mp-accent); color: white; }
+.assessment-form { display: grid; gap: 14px; }
+h2 { margin: 0 0 6px; font-size: clamp(24px, 4vw, 34px); }
+.context { color: var(--mp-muted); margin: 0 0 16px; line-height: 1.5; }
+.fields, .follow-up-section, .readiness, .capacity { display: grid; gap: 14px; min-width: 0; }
+.follow-up-section + .follow-up-section { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--mp-border); }
+.follow-up-section h3, .follow-up-section p { margin: 0; }
+.follow-up-section small { color: var(--mp-muted); font-weight: 400; }
+label { display: grid; gap: 6px; min-width: 0; font-size: 14px; font-weight: 650; }
+input:not([type="checkbox"]), select, textarea { font: inherit; font-size: 16px; font-weight: 400; min-height: 44px; width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--mp-border); border-radius: 8px; background: var(--mp-surface); color: var(--mp-ink); }
+textarea { resize: vertical; }
+.checks, .readiness, .capacity { margin: 0; padding: 12px; border: 1px solid var(--mp-border); border-radius: 9px; }
+legend { padding: 0 6px; color: var(--mp-ink); font-weight: 650; }
+.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.checks label, .condition-toggle { display: flex; gap: 9px; align-items: center; min-height: 44px; }
+.checks input, .condition-toggle input { width: 18px; height: 18px; flex: none; accent-color: var(--mp-accent); }
+.field-grid, .capacity > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.capacity > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 570px) {
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .field-grid, .capacity > div { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
+  .checks { grid-template-columns: minmax(0, 1fr); }
+  .checks label { min-height: 42px; }
+}
+</style>
