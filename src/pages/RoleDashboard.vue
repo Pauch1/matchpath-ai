@@ -3,7 +3,7 @@
   <ion-page>
     <ion-header>
       <ion-toolbar>
-        <ion-title>DOST TechAssist AI</ion-title>
+        <ion-title>MatchPath AI</ion-title>
 
         <ion-buttons slot="end">
           <ion-button @click="handleLogout">

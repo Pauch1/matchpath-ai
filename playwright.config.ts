@@ -11,6 +11,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: 'on-first-retry',
+    channel: process.env.PLAYWRIGHT_CHANNEL,
   },
   projects: [
     {

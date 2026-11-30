@@ -1,24 +1,20 @@
 <template>
   <ion-page>
-    <ion-header>
-      <ion-toolbar>
-        <ion-buttons slot="start"><ion-back-button default-href="/msme/dashboard" /></ion-buttons>
-        <ion-title>Technology Matching</ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <workspace-header title="Technology matches" back-href="/msme/dashboard" />
 
     <ion-content class="ion-padding">
       <div class="content">
-        <h1>Recommended technologies</h1>
+        <header class="mp-intro"><h1>Recommended technologies</h1>
         <p>
           Ranked from your latest assessment, your industry, budget and readiness. Costs are indicative.
           Every recommendation is reviewed by DOST personnel before it is treated as final.
-        </p>
+        </p></header>
 
-        <ion-button :disabled="loading || !latest" @click="generate">
+        <ion-button :disabled="initialLoading || loading || !latest" @click="generate">
           {{ loading ? 'Generating…' : recommendations.length ? 'Regenerate from latest assessment' : 'Generate recommendations' }}
         </ion-button>
-        <ion-text color="danger" v-if="error"><p>{{ error }}</p></ion-text>
+        <p v-if="error" role="alert" class="mp-feedback">{{ error }}</p>
+        <workspace-skeleton v-if="initialLoading || (loading && !recommendations.length)" label="Loading technology matches" :cards="2" />
 
         <!-- Pathway -->
         <ion-card v-if="pathway.length">
@@ -37,7 +33,7 @@
         </ion-card>
 
         <!-- Recommendations -->
-        <ion-card v-for="r in recommendations" :key="r.id">
+        <ion-card v-for="r in sorted" :key="r.id">
           <ion-card-header>
             <div class="badges">
               <ion-badge :color="r.priority === 'High' ? 'danger' : r.priority === 'Medium' ? 'warning' : 'success'">{{ r.priority }} priority</ion-badge>
@@ -50,14 +46,14 @@
           <ion-card-content>
             <p>{{ r.description }}</p>
 
-            <b>Why this matched</b>
+            <b>Why it fits</b>
             <ul><li v-for="x in r.reasons" :key="x">{{ x }}</li></ul>
 
             <b>Potential benefits</b>
             <ul><li v-for="x in r.benefits" :key="x">{{ x }}</li></ul>
 
             <template v-if="r.feasibility">
-              <b>Feasibility screening</b>
+              <b>What to verify</b>
               <ul>
                 <li><b>Budget:</b> {{ budgetText[r.feasibility.budget] }}</li>
                 <li><b>Infrastructure:</b> {{ r.feasibility.infrastructure }}</li>
@@ -67,12 +63,14 @@
               </ul>
             </template>
 
+            <p class="match-next"><b>Next step:</b> Check requirements with a qualified expert before making a purchase.</p>
             <p v-if="r.reviewNote" class="note"><b>DOST note:</b> {{ r.reviewNote }}</p>
           </ion-card-content>
         </ion-card>
 
-        <ion-card v-if="!recommendations.length">
-          <ion-card-content>No recommendations yet. Submit an assessment, then generate your technology matches.</ion-card-content>
+        <ion-card v-if="!initialLoading && !loading && !error && !recommendations.length">
+          <ion-card-content>{{ latest ? 'Generate matches using your latest assessment.' : 'Submit an assessment to see your technology matches.' }}
+            <ion-button v-if="!latest" fill="clear" router-link="/msme/assessment">Start assessment</ion-button></ion-card-content>
         </ion-card>
 
         <ion-button fill="outline" router-link="/directory">Find an expert or support program</ion-button>
@@ -82,9 +80,11 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
+import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
 import { computed, onMounted, ref } from 'vue';
 import {
-  IonPage, IonHeader, IonToolbar, IonTitle, IonContent, IonButtons, IonBackButton, IonButton,
+  IonPage, IonContent, IonButton,
   IonText, IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent, IonBadge
 } from '@ionic/vue';
 import { buildPathway } from '@/services/matchingEngine';
@@ -96,6 +96,7 @@ import type { AssessmentRecord, ReviewStatus, TechnologyRecommendation } from '@
 const latest = ref<AssessmentRecord | null>(null);
 const recommendations = ref<TechnologyRecommendation[]>([]);
 const loading = ref(false);
+const initialLoading = ref(true);
 const error = ref('');
 
 const budgetText = {
@@ -126,11 +127,13 @@ onMounted(async () => {
     if (latest.value && !recommendations.value.length) await generate();
   } catch (e) {
     error.value = asError(e);
+  } finally {
+    initialLoading.value = false;
   }
 });
 
 async function generate() {
-  if (!latest.value) return;
+  if (!latest.value || loading.value) return;
   loading.value = true;
   error.value = '';
   try {
@@ -151,12 +154,14 @@ async function generate() {
 .content > p { color: var(--ion-color-medium); }
 ion-card { margin: 18px 0; }
 li { margin: 6px 0; }
+.match-next { padding: 12px; background: var(--mp-accent-soft); border-radius: 8px; }
+.badges { font-variant-numeric: tabular-nums; }
 .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .warn { color: #b45309; list-style: none; margin-left: -18px; }
-.note { background: #eaf4fc; padding: 10px 12px; border-radius: 8px; }
+.note { background: var(--mp-accent-soft); padding: 10px 12px; border-radius: 8px; }
 .pathway { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
 .pathway li { display: flex; gap: 14px; align-items: flex-start; }
-.pathway .week { flex: none; min-width: 74px; background: #eaf4fc; color: #1769aa; font-weight: 700; font-size: 12px; padding: 4px 8px; border-radius: 8px; text-align: center; }
+.pathway .week { flex: none; min-width: 74px; background: #eaf4fc; color: var(--mp-accent); font-weight: 700; font-size: 12px; padding: 4px 8px; border-radius: 8px; text-align: center; }
 .pathway small { display: block; color: var(--ion-color-medium); }
 .pathway p { margin: 4px 0 0; color: var(--ion-color-medium); }
 </style>

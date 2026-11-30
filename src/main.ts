@@ -31,6 +31,9 @@ import '@ionic/vue/css/display.css';
 /* @import '@ionic/vue/css/palettes/dark.class.css'; */
 import '@ionic/vue/css/palettes/dark.class.css';
 
+import '@fontsource-variable/inter';
+import '@fontsource-variable/space-grotesk';
+
 /* Theme variables */
 import './theme/variables.css';
 

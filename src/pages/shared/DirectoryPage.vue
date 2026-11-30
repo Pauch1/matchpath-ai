@@ -1,20 +1,15 @@
 <template>
   <ion-page>
-    <ion-header>
-      <ion-toolbar>
-        <ion-buttons slot="start"><ion-back-button :default-href="backHref" /></ion-buttons>
-        <ion-title>Experts and Institutions</ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <workspace-header title="Directory" :back-href="backHref" />
 
     <ion-content class="ion-padding">
       <div class="content">
-        <h1>Directory</h1>
-        <p>Experts, institutions and support programs. Entries marked “Verified” were confirmed by DOST.</p>
+        <header class="mp-intro"><h1>Find experts and institutions</h1>
+        <p>Experts, institutions and support programs. Entries marked “Verified” were confirmed by DOST.</p></header>
 
-        <div class="filters">
-          <ion-searchbar v-model="search" placeholder="Search name, organization or expertise" />
-          <ion-segment v-model="type">
+        <div class="filters mp-detail">
+          <ion-searchbar aria-label="Search the directory" v-model="search" placeholder="Search name, organization or expertise" />
+          <ion-segment v-model="type" aria-label="Entry type" :scrollable="true">
             <ion-segment-button value="all"><ion-label>All</ion-label></ion-segment-button>
             <ion-segment-button value="expert"><ion-label>Experts</ion-label></ion-segment-button>
             <ion-segment-button value="institution"><ion-label>Institutions</ion-label></ion-segment-button>
@@ -22,8 +17,10 @@
           </ion-segment>
         </div>
 
-        <ion-text color="danger" v-if="error"><p>{{ error }}</p></ion-text>
+        <p v-if="error" class="mp-feedback" role="alert">{{ error }}</p>
+        <workspace-skeleton v-if="loading" label="Loading directory entries" />
 
+        <div class="directory-grid">
         <ion-card v-for="e in filtered" :key="e.id">
           <ion-card-header>
             <div class="badges">
@@ -34,12 +31,13 @@
             <ion-card-subtitle>{{ e.organization }} · {{ e.location }}</ion-card-subtitle>
           </ion-card-header>
           <ion-card-content>
-            <p v-if="e.expertise?.length"><b>Expertise:</b> {{ e.expertise.join(', ') }}</p>
+            <ul v-if="e.expertise?.length" class="expertise" aria-label="Areas of expertise"><li v-for="tag in e.expertise" :key="tag">{{ tag }}</li></ul>
             <p><b>Contact:</b> {{ e.contact }}</p>
           </ion-card-content>
         </ion-card>
 
-        <ion-card v-if="!loading && !filtered.length">
+        </div>
+        <ion-card v-if="!loading && !error && !filtered.length">
           <ion-card-content>No entries found. {{ isAdmin ? 'Add the first one below.' : 'DOST has not published matching entries yet.' }}</ion-card-content>
         </ion-card>
 
@@ -67,11 +65,13 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
+import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import {
-  IonPage, IonHeader, IonToolbar, IonTitle, IonContent, IonButtons, IonBackButton, IonSearchbar,
+  IonPage, IonContent, IonSearchbar,
   IonSegment, IonSegmentButton, IonLabel, IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle,
-  IonCardContent, IonBadge, IonText, IonItem, IonInput, IonSelect, IonSelectOption, IonCheckbox, IonButton
+  IonCardContent, IonBadge, IonItem, IonInput, IonSelect, IonSelectOption, IonCheckbox, IonButton
 } from '@ionic/vue';
 import { getCurrentProfile } from '@/services/authService';
 import { addDirectoryEntry, listDirectory } from '@/services/knowledgeService';
@@ -145,4 +145,8 @@ onMounted(load);
 .filters { display: grid; gap: 8px; margin: 12px 0; }
 ion-card { margin: 14px 0; }
 .badges { display: flex; gap: 6px; margin-bottom: 8px; }
+.directory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); gap: 12px; margin-block: 14px; }
+.directory-grid ion-card { margin: 0; }
+.expertise { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 12px; padding: 0; }
+.expertise li { padding: 4px 8px; background: var(--mp-accent-soft); color: var(--mp-accent); border-radius: 6px; font-size: 13px; }
 </style>

@@ -28,5 +28,8 @@
 4. Add real content: references (Technical Assistant page), directory entries, and replace the starter catalog and indicative costs in `matchingEngine.ts` with verified DOST data.
 
 ## Known limits
-- The assistant answers by retrieval from your approved references. To add an LLM, point `VITE_AI_API_URL` at a server-side function; do not put an LLM key in the browser.
+- The Technical Assistant uses DeepSeek Flash to draft cited answers from approved Firestore reference excerpts. If the model is unavailable or cannot support an answer, the app shows the retrieved excerpts.
+- For local use, set the server-only `DEEPSEEK_API_KEY` in the ignored `.env.local` and run `npm run dev`. The same-origin endpoint is `/api/assistant`.
+- For a hosted build, run `npm run assistant:serve` on Node 24, set `DEEPSEEK_API_KEY` and `FIREBASE_PROJECT_ID` as private server settings, and proxy `/api/assistant` through the site origin. Build the frontend with `VITE_AI_API_URL=/api/assistant`. Firebase Hosting by itself serves the static frontend and needs a backend rewrite to use the model.
+- Keep the DeepSeek key out of any `VITE_*` variables. The model receives the submitted question and relevant approved excerpts. The endpoint uses the signed-in Firebase identity to read the reference library.
 - Matching runs in the browser, so a user could forge their own recommendations (they stay `pending` and are flagged for DOST review). For production, move generation to a Cloud Function.

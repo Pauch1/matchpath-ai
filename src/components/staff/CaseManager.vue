@@ -1,7 +1,7 @@
 <template>
   <div class="panel">
-    <p v-if="error" class="err">{{ error }}</p>
-    <p v-if="msg" class="okmsg">{{ msg }}</p>
+    <p v-if="error" role="alert" class="err">{{ error }}</p>
+    <p v-if="msg" role="status" class="okmsg">{{ msg }}</p>
 
     <div class="card">
       <h4>Refer an MSME to a technical expert</h4>
@@ -23,7 +23,7 @@
       <div class="row" style="margin-top: 10px"><button class="btn" :disabled="!canCreate || saving" @click="create">{{ saving ? 'Creating…' : 'Create referral' }}</button></div>
     </div>
 
-    <div v-if="loading" class="empty">Loading…</div>
+    <workspace-skeleton v-if="loading" label="Loading cases" :cards="2" />
     <div v-else-if="!cases.length" class="empty card">No cases yet.</div>
     <div v-for="c in cases" :key="c.id" class="card">
       <div class="row" style="justify-content: space-between"><h4>{{ c.title }}</h4>
@@ -35,6 +35,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { createCase, listAssessments, listCases, listUsersByRole } from '@/services/staffService';
 import { asError } from '@/services/workspaceService';

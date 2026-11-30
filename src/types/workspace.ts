@@ -121,6 +121,7 @@ export type KnowledgeDoc = {
 };
 
 export type AssistantAnswer = {
+  mode: 'deepseek' | 'references';
   answer: string;
   grounded: boolean;
   sources: { title: string; source: string; excerpt: string }[];

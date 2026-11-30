@@ -2,12 +2,12 @@
   <div class="panel">
     <div class="bar">
       <div class="row">
-        <button v-for="f in filters" :key="f.value" class="btn" :class="{ ghost: filter !== f.value }" @click="filter = f.value">{{ f.label }} ({{ count(f.value) }})</button>
+        <button v-for="f in filters" :key="f.value" class="btn" :class="{ ghost: filter !== f.value }" :aria-pressed="filter === f.value" @click="filter = f.value">{{ f.label }} ({{ count(f.value) }})</button>
       </div>
     </div>
-    <p v-if="error" class="err">{{ error }}</p>
-    <p v-if="msg" class="okmsg">{{ msg }}</p>
-    <div v-if="loading" class="empty">Loading…</div>
+    <p v-if="error" role="alert" class="err">{{ error }}</p>
+    <p v-if="msg" role="status" class="okmsg">{{ msg }}</p>
+    <workspace-skeleton v-if="loading" label="Loading recommendations" :cards="2" />
     <div v-else-if="!visible.length" class="empty card">Nothing in this list.</div>
 
     <div v-for="r in visible" :key="r.id" class="card">
@@ -20,17 +20,18 @@
       <p class="muted"><b>Why:</b> {{ r.reasons.join(' ') }}</p>
       <p v-if="r.feasibility?.warnings?.length" class="muted"><b>Cautions:</b> {{ r.feasibility.warnings.join(' ') }}</p>
       <label>Review note (shown to the MSME)
-        <textarea v-model="notes[r.id!]" rows="2" placeholder="Optional guidance, conditions or reasons" />
+        <textarea aria-label="Review notes" v-model="notes[r.id!]" rows="2" placeholder="Optional guidance, conditions or reasons" />
       </label>
       <div class="row" style="margin-top: 10px">
-        <button class="btn ok" :disabled="busy === r.id" @click="decide(r, 'approved')">Approve</button>
-        <button class="btn no" :disabled="busy === r.id" @click="decide(r, 'rejected')">Not recommended</button>
-        <button v-if="r.reviewStatus && r.reviewStatus !== 'pending'" class="btn ghost" :disabled="busy === r.id" @click="decide(r, 'pending')">Reset to pending</button>
+        <button class="btn ok" :disabled="Boolean(busy)" @click="decide(r, 'approved')">Approve</button>
+        <button class="btn no" :disabled="Boolean(busy)" @click="decide(r, 'rejected')">Not recommended</button>
+        <button v-if="r.reviewStatus && r.reviewStatus !== 'pending'" class="btn ghost" :disabled="Boolean(busy)" @click="decide(r, 'pending')">Reset to pending</button>
       </div>
     </div>
   </div>
 </template>
 <script setup lang="ts">
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { listAssessments, listRecommendations, reviewRecommendation } from '@/services/staffService';
 import { asError } from '@/services/workspaceService';
@@ -58,6 +59,7 @@ async function load() {
   } catch (e) { error.value = asError(e); } finally { loading.value = false; }
 }
 async function decide(r: TechnologyRecommendation, s: ReviewStatus) {
+  if (busy.value || !r.id) return;
   busy.value = r.id!; error.value = ''; msg.value = '';
   try {
     await reviewRecommendation(r.id!, s, notes[r.id!] ?? '');

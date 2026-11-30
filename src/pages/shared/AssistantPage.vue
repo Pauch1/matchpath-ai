@@ -1,34 +1,35 @@
 <template>
   <ion-page>
-    <ion-header>
-      <ion-toolbar>
-        <ion-buttons slot="start"><ion-back-button :default-href="backHref" /></ion-buttons>
-        <ion-title>Technical Assistant</ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <workspace-header title="Technical assistant" :back-href="backHref" />
 
     <ion-content class="ion-padding">
       <div class="content">
-        <h1>Ask about technologies and programs</h1>
-        <p>Answers come only from approved DOST references. If nothing relevant is found, the assistant says so instead of guessing.</p>
+        <header class="mp-intro"><h1>Ask about technologies and programs</h1>
+        <p>Search approved DOST references. When AI is available, it uses your question and the matching excerpts to draft an answer.</p></header>
 
+        <section class="mp-detail question-card" aria-label="Ask a question">
         <ion-item>
-          <ion-textarea v-model="question" label="Your question" label-placement="stacked" :auto-grow="true"
+          <ion-textarea v-model="question" label="Your question" label-placement="stacked" :auto-grow="true" :maxlength="600"
             placeholder="e.g. What support is available for upgrading food processing equipment?" />
         </ion-item>
         <ion-button :disabled="asking || question.trim().length < 3" @click="ask">{{ asking ? 'Searching references…' : 'Ask' }}</ion-button>
-        <ion-text color="danger" v-if="error"><p>{{ error }}</p></ion-text>
+        </section>
+        <p v-if="error" class="mp-feedback" role="alert">{{ error }}</p>
+        <workspace-skeleton v-if="asking" label="Searching approved references" :cards="1" />
 
-        <ion-card v-if="result">
+        <ion-card v-if="result && !asking" aria-live="polite">
           <ion-card-header>
-            <ion-badge :color="result.grounded ? 'success' : 'warning'">{{ result.grounded ? 'Based on approved references' : 'No matching reference' }}</ion-badge>
+            <ion-card-title>Answer</ion-card-title>
+            <ion-badge :color="result.grounded ? 'success' : 'warning'">{{ result.mode === 'deepseek' ? 'DeepSeek · cited answer' : result.grounded ? 'Reference excerpts' : 'No matching reference' }}</ion-badge>
           </ion-card-header>
           <ion-card-content>
             <p class="answer">{{ result.answer }}</p>
-            <template v-if="result.sources.length">
-              <b>Sources</b>
-              <ul><li v-for="(s, i) in result.sources" :key="i"><b>{{ s.title }}</b> — {{ s.source }}</li></ul>
-            </template>
+            <section v-if="result.sources.length" class="source-list" aria-label="Sources">
+              <h2>Sources</h2>
+              <ol><li v-for="(s, i) in result.sources" :key="i">
+                <details><summary>{{ s.title }} <span v-if="s.source">· {{ s.source }}</span></summary><p v-if="s.excerpt">{{ s.excerpt }}</p></details>
+              </li></ol>
+            </section>
             <p class="disclaimer">This is guidance only. Confirm details with your DOST Provincial Office or a qualified expert.</p>
           </ion-card-content>
         </ion-card>
@@ -53,9 +54,11 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
+import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
 import { onMounted, reactive, ref } from 'vue';
 import {
-  IonPage, IonHeader, IonToolbar, IonTitle, IonContent, IonButtons, IonBackButton, IonItem, IonTextarea,
+  IonPage, IonContent, IonItem, IonTextarea,
   IonInput, IonButton, IonText, IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent, IonBadge
 } from '@ionic/vue';
 import { getCurrentProfile } from '@/services/authService';
@@ -123,4 +126,10 @@ onMounted(async () => {
 ion-card { margin: 18px 0; }
 .answer { white-space: pre-wrap; color: var(--ion-text-color) !important; }
 .disclaimer { font-size: 12px; color: var(--ion-color-medium); }
+.question-card ion-item { --padding-start: 0; }
+.source-list { margin-block: 16px; border-top: 1px solid var(--mp-border); }
+.source-list h2 { margin-top: 12px; }
+.source-list summary { cursor: pointer; padding-block: 6px; font-weight: 650; }
+.source-list li + li { margin-top: 5px; }
+ion-card-header ion-badge { align-self: flex-start; margin-top: 8px; }
 </style>

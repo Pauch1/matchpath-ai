@@ -19,16 +19,15 @@
         Email address
         <div class="field"><ion-icon :icon="mailOutline" /><input v-model="email" type="email" autocomplete="email" placeholder="you@example.com" /></div>
       </label>
-      <label>
-        Password
+      <div class="password-field"><label for="register-password">Password</label>
         <div class="field">
           <ion-icon :icon="lockClosedOutline" />
-          <input v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="At least 8 characters" />
+          <input id="register-password" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="At least 8 characters" />
           <button type="button" class="eye" :aria-label="showPassword ? 'Hide password' : 'Show password'" @click="showPassword = !showPassword">
             <ion-icon :icon="showPassword ? eyeOffOutline : eyeOutline" />
           </button>
         </div>
-      </label>
+      </div>
       <label>
         Confirm password
         <div class="field">
@@ -125,17 +124,18 @@ async function handleRegister() {
 
 <style scoped>
 h1 { margin: 0 0 6px; font-size: 26px; }
-.sub { margin: 0 0 20px; color: #718096; }
-form { display: grid; gap: 14px; }
+.sub { margin: 0 0 20px; color: var(--mp-muted); }
+.password-field { display: grid; gap: 6px; min-width: 0; }
+form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
 .field { display: flex; align-items: center; gap: 8px; border: 1px solid #cbd5e0; border-radius: 10px; padding: 0 12px; background: #fff; }
-.field:focus-within { border-color: #1769aa; box-shadow: 0 0 0 3px rgba(23, 105, 170, 0.15); }
-.field ion-icon { color: #718096; font-size: 18px; flex: none; }
-.field input { flex: 1; border: 0; outline: 0; padding: 12px 0; font: inherit; font-weight: 400; background: transparent; color: #102a43; min-width: 0; }
-.eye { background: none; border: 0; cursor: pointer; display: flex; padding: 4px; }
+.field:focus-within { border-color: var(--mp-accent); box-shadow: 0 0 0 3px rgba(var(--ion-color-primary-rgb), .17); }
+.field ion-icon { color: var(--mp-muted); font-size: 18px; flex: none; }
+.field input { flex: 1; width: 0; border: 0; outline: 0; padding: 12px 0; font: inherit; font-weight: 400; background: transparent; color: var(--mp-ink); min-width: 0; }
+.eye { background: none; border: 0; cursor: pointer; display: grid; place-items: center; min-width: 44px; min-height: 44px; margin-inline-end: -8px; padding: 0; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; color: #4a5568; font-size: 13px; line-height: 1.5; }
 .check input { margin-top: 3px; }
 .msg { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; background: #fdecec; color: #b42318; }
-.alt { text-align: center; margin: 20px 0 0; color: #718096; font-size: 14px; }
-.alt a { color: #1769aa; font-weight: 600; text-decoration: none; }
+.alt { text-align: center; margin: 20px 0 0; color: var(--mp-muted); font-size: 14px; }
+.alt a { color: var(--mp-accent); font-weight: 600; text-decoration: none; }
 </style>

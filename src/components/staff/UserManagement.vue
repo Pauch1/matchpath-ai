@@ -1,19 +1,19 @@
 <template>
   <div class="panel">
     <p class="muted">New sign-ups are MSME accounts. Promote DOST personnel and experts here. You cannot change your own access.</p>
-    <p v-if="error" class="err">{{ error }}</p>
-    <p v-if="msg" class="okmsg">{{ msg }}</p>
-    <div v-if="loading" class="empty">Loading…</div>
+    <p v-if="error" role="alert" class="err">{{ error }}</p>
+    <p v-if="msg" role="status" class="okmsg">{{ msg }}</p>
+    <workspace-skeleton v-if="loading" label="Loading accounts" :cards="2" />
     <div v-else class="card scroll">
-      <table>
-        <thead><tr><th>Name</th><th>Organization</th><th>Role</th><th>Status</th><th></th></tr></thead>
-        <tbody>
-          <tr v-for="u in users" :key="u.uid">
-            <td><b>{{ u.fullName }}</b><div class="muted">{{ u.email }}</div></td>
-            <td>{{ u.organization }}</td>
-            <td><select v-model="edits[u.uid].role" :disabled="u.uid === me"><option v-for="r in roles" :key="r" :value="r">{{ r }}</option></select></td>
-            <td><select v-model="edits[u.uid].status" :disabled="u.uid === me"><option v-for="s in statuses" :key="s" :value="s">{{ s }}</option></select></td>
-            <td><button class="btn" :disabled="u.uid === me || busy === u.uid || !changed(u)" @click="save(u)">Save</button></td>
+      <table class="record-table" role="table" aria-label="Accounts">
+        <thead role="rowgroup"><tr role="row"><sort-header label="Name" :direction="direction('name')" @sort="select('name')" /><sort-header label="Organization" :direction="direction('organization')" @sort="select('organization')" /><th scope="col" role="columnheader">Role</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Actions</th></tr></thead>
+        <tbody role="rowgroup">
+          <tr role="row" v-for="u in sortedRows" :key="u.uid">
+            <td role="cell"><span class="cell-label" aria-hidden="true">Name</span><span class="cell-text" :title="[u.fullName, u.email].filter(Boolean).join(' · ')"><b>{{ u.fullName }}</b><span v-if="u.email" class="muted"> · {{ u.email }}</span></span></td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Organization</span><span class="cell-text" :title="String(u.organization)">{{ u.organization }}</span></td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Role</span><div><select :aria-label="'Role for ' + u.fullName" v-model="edits[u.uid].role" :disabled="u.uid === me"><option v-for="r in roles" :key="r" :value="r">{{ r }}</option></select></div></td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Status</span><div><select :aria-label="'Status for ' + u.fullName" v-model="edits[u.uid].status" :disabled="u.uid === me"><option v-for="s in statuses" :key="s" :value="s">{{ s }}</option></select></div></td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Actions</span><div><button class="btn" :disabled="u.uid === me || busy === u.uid || !changed(u)" @click="save(u)">Save</button></div></td>
           </tr>
         </tbody>
       </table>
@@ -21,7 +21,10 @@
   </div>
 </template>
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import SortHeader from './SortHeader.vue';
+import { useRecordSort } from './recordSort';
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { auth } from '@/firebase';
 import { listUsersByRole, updateUserAccess } from '@/services/staffService';
 import { asError } from '@/services/workspaceService';
@@ -34,9 +37,12 @@ const loading = ref(true); const busy = ref(''); const error = ref(''); const ms
 const me = auth.currentUser?.uid;
 const changed = (u: UserProfile) => edits[u.uid].role !== u.role || edits[u.uid].status !== u.status;
 
+const { direction, select, sort } = useRecordSort<'name' | 'organization'>('name', 'ascending');
+const sortedRows = computed(() => sort(users.value, (row, key) => key === 'name' ? row.fullName : row.organization));
+
 onMounted(async () => {
   try {
-    users.value = (await listUsersByRole()).sort((a, b) => a.fullName.localeCompare(b.fullName));
+    users.value = await listUsersByRole();
     users.value.forEach((u) => (edits[u.uid] = { role: u.role, status: u.status }));
   } catch (e) { error.value = asError(e); } finally { loading.value = false; }
 });

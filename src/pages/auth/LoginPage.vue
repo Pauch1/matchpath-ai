@@ -15,11 +15,10 @@
         </div>
       </label>
 
-      <label>
-        Password
+      <div class="password-field"><label for="login-password">Password</label>
         <div class="field">
           <ion-icon :icon="lockClosedOutline" />
-          <input
+          <input id="login-password"
             v-model="password"
             :type="showPassword ? 'text' : 'password'"
             autocomplete="current-password"
@@ -29,12 +28,12 @@
             <ion-icon :icon="showPassword ? eyeOffOutline : eyeOutline" />
           </button>
         </div>
-      </label>
+      </div>
 
       <button type="button" class="link" @click="forgotPassword">Forgot password?</button>
 
-      <p v-if="errorMessage" class="msg error"><ion-icon :icon="alertCircleOutline" /> {{ errorMessage }}</p>
-      <p v-if="infoMessage" class="msg info"><ion-icon :icon="checkmarkCircleOutline" /> {{ infoMessage }}</p>
+      <p v-if="errorMessage" class="msg error" role="alert"><ion-icon :icon="alertCircleOutline" /> {{ errorMessage }}</p>
+      <p v-if="infoMessage" class="msg info" role="status"><ion-icon :icon="checkmarkCircleOutline" /> {{ infoMessage }}</p>
 
       <ion-button type="submit" expand="block" :disabled="loading">
         {{ loading ? 'Signing in…' : 'Sign in' }}
@@ -120,18 +119,19 @@ async function forgotPassword() {
 
 <style scoped>
 h1 { margin: 0 0 6px; font-size: 26px; }
-.sub { margin: 0 0 22px; color: #718096; }
-form { display: grid; gap: 16px; }
+.sub { margin: 0 0 22px; color: var(--mp-muted); }
+.password-field { display: grid; gap: 6px; min-width: 0; }
+form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
 .field { display: flex; align-items: center; gap: 8px; border: 1px solid #cbd5e0; border-radius: 10px; padding: 0 12px; background: #fff; }
-.field:focus-within { border-color: #1769aa; box-shadow: 0 0 0 3px rgba(23, 105, 170, 0.15); }
-.field ion-icon { color: #718096; font-size: 18px; flex: none; }
-.field input { flex: 1; border: 0; outline: 0; padding: 12px 0; font: inherit; font-weight: 400; background: transparent; color: #102a43; min-width: 0; }
-.eye { background: none; border: 0; cursor: pointer; display: flex; padding: 4px; }
-.link { background: none; border: 0; color: #1769aa; cursor: pointer; text-align: right; padding: 0; font: inherit; font-size: 13px; justify-self: end; }
+.field:focus-within { border-color: var(--mp-accent); box-shadow: 0 0 0 3px rgba(var(--ion-color-primary-rgb), .17); }
+.field ion-icon { color: var(--mp-muted); font-size: 18px; flex: none; }
+.field input { flex: 1; width: 0; border: 0; outline: 0; padding: 12px 0; font: inherit; font-weight: 400; background: transparent; color: var(--mp-ink); min-width: 0; }
+.eye { background: none; border: 0; cursor: pointer; display: grid; place-items: center; min-width: 44px; min-height: 44px; margin-inline-end: -8px; padding: 0; }
+.link { background: none; border: 0; color: var(--mp-accent); cursor: pointer; text-align: right; min-height: 44px; padding: 0 4px; font: inherit; font-size: 13px; justify-self: end; }
 .msg { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
 .msg.error { background: #fdecec; color: #b42318; }
 .msg.info { background: #e8f6ee; color: #1b6b3a; }
-.alt { text-align: center; margin: 20px 0 0; color: #718096; font-size: 14px; }
-.alt a { color: #1769aa; font-weight: 600; text-decoration: none; }
+.alt { text-align: center; margin: 20px 0 0; color: var(--mp-muted); font-size: 14px; }
+.alt a { color: var(--mp-accent); font-weight: 600; text-decoration: none; }
 </style>

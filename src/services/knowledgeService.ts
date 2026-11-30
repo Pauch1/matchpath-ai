@@ -1,10 +1,14 @@
 import {
   addDoc, collection, getDocs, limit, query, serverTimestamp
 } from 'firebase/firestore';
-import { db } from '@/firebase';
+import { auth, db } from '@/firebase';
+import { answerFromReferences, chunk, rank } from './assistantReferences';
+
 import type {
   AssistantAnswer, DirectoryEntry, DirectoryType, KnowledgeDoc
 } from '@/types/workspace';
+
+export { chunk, rank } from './assistantReferences';
 
 /* ---------------- Directory of experts, institutions, programs ---------------- */
 
@@ -33,83 +37,28 @@ export async function addKnowledge(input: { title: string; source: string; conte
   await addDoc(collection(db, 'knowledgeBase'), { ...input, createdAt: serverTimestamp() });
 }
 
-const STOP = new Set(['the','a','an','and','or','of','to','in','on','for','is','are','what','how','do','does','can','i','my','we','our','with','be','it','this','that','at','by','from','as']);
-const tokens = (t: string) =>
-  t.toLowerCase().split(/[^a-z0-9₱]+/).filter((w) => w.length > 1 && !STOP.has(w));
-
-type Passage = { title: string; source: string; text: string };
-
-export function chunk(docs: KnowledgeDoc[]): Passage[] {
-  const out: Passage[] = [];
-  for (const d of docs) {
-    const parts = d.content.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
-    (parts.length ? parts : [d.content]).forEach((text) =>
-      out.push({ title: d.title, source: d.source, text })
-    );
-  }
-  return out;
-}
-
-export function rank(question: string, passages: Passage[], topK = 3): Passage[] {
-  const q = new Set(tokens(question));
-  if (!q.size) return [];
-  return passages
-    .map((p) => {
-      const words = tokens(p.title + ' ' + p.text);
-      const hits = words.filter((w) => q.has(w)).length;
-      const coverage = new Set(words.filter((w) => q.has(w))).size / q.size;
-      return { p, score: coverage * 10 + hits / Math.sqrt(words.length || 1) };
-    })
-    .filter((x) => x.score > 2)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, topK)
-    .map((x) => x.p);
-}
-
-/**
- * Answers ONLY from approved references. If VITE_AI_API_URL is set it should point
- * to a server-side endpoint (e.g. a Cloud Function) that calls the LLM with the
- * retrieved passages; never put an LLM API key in browser code.
- */
 export async function askAssistant(question: string): Promise<AssistantAnswer> {
-  const passages = rank(question, chunk(await listKnowledge()));
-  const sources = passages.map((p) => ({
-    title: p.title,
-    source: p.source,
-    excerpt: p.text.length > 280 ? p.text.slice(0, 280) + '…' : p.text
-  }));
-
-  if (!passages.length) {
-    return {
-      grounded: false,
-      sources: [],
-      answer:
-        'I could not find this in the approved DOST references. Please consult your DOST Provincial Office or a technical expert from the Directory.'
-    };
-  }
-
-  const endpoint = import.meta.env.VITE_AI_API_URL as string | undefined;
-  if (endpoint) {
+  const endpoint = import.meta.env.VITE_AI_API_URL || (import.meta.env.DEV ? '/api/assistant' : '');
+  if (endpoint && auth.currentUser) {
     try {
-      const res = await fetch(endpoint, {
+      const url = new URL(endpoint, window.location.origin);
+      if (url.origin !== window.location.origin) throw new Error('Use a same-origin assistant endpoint');
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, passages })
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ question }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(22_000)
       });
       if (res.ok) {
-        const data = await res.json();
-        if (typeof data.answer === 'string' && data.answer.trim()) {
-          return { grounded: true, sources, answer: data.answer };
-        }
+        const data: AssistantAnswer = await res.json();
+        if (typeof data.answer === 'string' && typeof data.grounded === 'boolean' && Array.isArray(data.sources) &&
+          (data.mode === 'deepseek' || data.mode === 'references')) return data;
       }
     } catch {
-      /* fall through to extractive answer */
+      // The authenticated Firestore search remains available if the model endpoint fails.
     }
   }
-
-  return {
-    grounded: true,
-    sources,
-    answer: 'Here is what the approved references say about your question:\n\n' + passages.map((p) => '• ' + p.text).join('\n\n')
-  };
+  return answerFromReferences(rank(question, chunk(await listKnowledge())));
 }

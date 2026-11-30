@@ -1,23 +1,19 @@
 <template>
-  <ion-page>
-    <ion-header>
-      <ion-toolbar>
-        <ion-buttons slot="start"><ion-back-button :default-href="backHref" /></ion-buttons>
-        <ion-title>Reports and Analytics</ion-title>
-        <ion-buttons slot="end"><ion-button @click="load">Refresh</ion-button></ion-buttons>
-      </ion-toolbar>
-    </ion-header>
+  <ion-page class="report-page">
+    <workspace-header title="Reports" :back-href="backHref"><template #actions><ion-button :disabled="loading" @click="load">Refresh</ion-button></template></workspace-header>
 
     <ion-content class="ion-padding">
       <div class="content">
-        <h1>Program overview</h1>
-        <p>{{ isStaff ? 'Aggregated totals across all MSMEs.' : 'Totals from your own records.' }}</p>
-        <ion-text color="danger" v-if="error"><p>{{ error }}</p></ion-text>
+        <header class="mp-intro"><h1>{{ isStaff ? 'Program overview' : 'Assessment summary' }}</h1>
+        <p>{{ isStaff ? 'Aggregated totals across all MSMEs.' : 'Totals from your own records.' }}</p></header>
+        <p v-if="error" class="mp-feedback" role="alert">{{ error }}</p>
+        <workspace-skeleton v-if="loading && !summary" label="Loading report" />
+        <template v-if="summary">
 
         <ion-grid>
           <ion-row>
             <ion-col size="6" size-md="3" v-for="m in metrics" :key="m.label">
-              <ion-card><ion-card-content><p>{{ m.label }}</p><h2>{{ m.value }}</h2></ion-card-content></ion-card>
+              <ion-card><ion-card-content><p>{{ m.label }}</p><strong class="report-value mp-metric">{{ m.value }}</strong></ion-card-content></ion-card>
             </ion-col>
           </ion-row>
         </ion-grid>
@@ -25,7 +21,7 @@
         <ion-card>
           <ion-card-header><ion-card-title>Assessment readiness</ion-card-title></ion-card-header>
           <ion-card-content>
-            <h2>{{ summary ? summary.averageScore + '%' : '—' }}</h2>
+            <strong class="report-value mp-metric">{{ summary.averageScore }}%</strong>
             <p>Average readiness score of accessible assessment records.</p>
           </ion-card-content>
         </ion-card>
@@ -41,17 +37,20 @@
           </ion-card-content>
         </ion-card>
 
-        <ion-button :disabled="!summary" @click="exportCsv">Export summary CSV</ion-button>
+        <div class="report-actions"><ion-button @click="printReport">Print report</ion-button><ion-button fill="outline" @click="exportCsv">Export CSV</ion-button></div>
+        </template>
       </div>
     </ion-content>
   </ion-page>
 </template>
 
 <script setup lang="ts">
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
+import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
 import { computed, onMounted, ref } from 'vue';
 import {
-  IonPage, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonBackButton, IonContent,
-  IonText, IonGrid, IonRow, IonCol, IonCard, IonCardContent, IonCardHeader, IonCardTitle
+  IonPage, IonButton, IonContent,
+  IonGrid, IonRow, IonCol, IonCard, IonCardContent, IonCardHeader, IonCardTitle
 } from '@ionic/vue';
 import { getCurrentProfile } from '@/services/authService';
 import { asError, getReportSummary } from '@/services/workspaceService';
@@ -60,6 +59,7 @@ import { DASHBOARD_ROUTES } from '@/types/auth';
 type Summary = Awaited<ReturnType<typeof getReportSummary>>;
 const summary = ref<Summary | null>(null);
 const error = ref('');
+const loading = ref(true);
 const isStaff = ref(false);
 const backHref = ref('/home');
 
@@ -81,6 +81,7 @@ const industryRows = computed(() => Object.entries(summary.value?.industries ?? 
 const maxIndustry = computed(() => Math.max(1, ...industryRows.value.map(([, n]) => n)));
 
 async function load() {
+  loading.value = true;
   error.value = '';
   try {
     const profile = await getCurrentProfile();
@@ -90,8 +91,12 @@ async function load() {
     summary.value = await getReportSummary(isStaff.value);
   } catch (e) {
     error.value = asError(e);
+  } finally {
+    loading.value = false;
   }
 }
+
+function printReport() { window.print(); }
 
 function exportCsv() {
   if (!summary.value) return;
@@ -112,7 +117,7 @@ function exportCsv() {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'dost-techassist-report.csv';
+  a.download = 'matchpath-report.csv';
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -126,5 +131,26 @@ onMounted(load);
 h2 { font-size: 30px; margin: 4px 0 0; }
 .bar-row { display: grid; grid-template-columns: 160px 1fr 32px; gap: 10px; align-items: center; margin: 8px 0; }
 .bar { background: #edf1f5; border-radius: 6px; height: 10px; }
-.bar > div { background: #1769aa; height: 100%; border-radius: 6px; }
+.bar > div { background: var(--mp-accent); height: 100%; border-radius: 6px; }
+.report-value { display: block; font: 650 clamp(23px, 4vw, 34px)/1.2 var(--mp-heading); color: var(--mp-ink); margin-top: 6px; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.content ion-col { min-width: 0; }
+.content ion-col ion-card { height: calc(100% - 12px); margin: 6px; }
+.content ion-col ion-card-content { padding: 12px; }
+@media (max-width: 430px) { .bar-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 25px; } }
+@media print {
+  .report-page .workspace-header, .report-actions { display: none !important; }
+  .report-page, .report-page ion-content { position: static !important; display: block; width: auto; height: auto; overflow: visible; }
+  .report-page ion-content::part(scroll) { position: static; overflow: visible; }
+  .report-page ion-card { break-inside: avoid; }
+  .content { color: #000; margin: 0; }
+}
+</style>
+<style>
+@media print {
+  body:has(.report-page:not(.ion-page-hidden)), body:has(.report-page:not(.ion-page-hidden)) #app,
+  body:has(.report-page:not(.ion-page-hidden)) ion-app, body:has(.report-page:not(.ion-page-hidden)) ion-router-outlet {
+    position: static !important; width: auto !important; height: auto !important; overflow: visible !important;
+  }
+}
 </style>

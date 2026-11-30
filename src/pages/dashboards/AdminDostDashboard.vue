@@ -3,18 +3,13 @@
   <ion-page>
     <ion-content :fullscreen="true" class="dashboard-content">
 
-      <div class="app-layout">
+      <div class="app-layout" @keydown.esc="closeMobileMenu">
 
         <!-- Sidebar -->
-        <aside class="sidebar" :class="{ 'sidebar-open': mobileMenu }">
+        <button v-if="mobileMenu" type="button" class="sidebar-scrim" aria-label="Close workspace navigation" @click="closeMobileMenu" />
+        <aside id="staff-navigation" class="sidebar" :class="{ 'sidebar-open': mobileMenu }">
 
-          <div class="sidebar-brand">
-            <div class="brand-icon">TA</div>
-            <div>
-              <h2>TechAssist AI</h2>
-              <span>DOST Management Portal</span>
-            </div>
-          </div>
+          <div class="sidebar-brand"><brand-lockup /></div>
 
           <div class="profile-mini">
             <div class="avatar">{{ initials }}</div>
@@ -26,12 +21,13 @@
 
           <div class="nav-label">MAIN MENU</div>
 
-          <nav class="navigation">
+          <nav class="navigation" aria-label="Workspace navigation">
             <button
               v-for="item in navigation"
               :key="item.label"
               class="nav-item"
               :class="{ active: activePage === item.label }"
+              :aria-current="activePage === item.label ? 'page' : undefined"
               @click="navigate(item)"
             >
               <ion-icon :icon="item.icon" />
@@ -54,7 +50,7 @@
             </button>
 
             <div class="sidebar-footer">
-              © 2026 DOST TechAssist AI
+              MatchPath AI
             </div>
           </div>
         </aside>
@@ -64,25 +60,18 @@
 
           <header class="topbar">
             <div class="topbar-left">
-              <button class="mobile-menu-btn" @click="mobileMenu = !mobileMenu">
+              <button ref="mobileMenuButton" class="mobile-menu-btn" aria-label="Toggle workspace navigation" aria-controls="staff-navigation" :aria-expanded="mobileMenu" @click="toggleMobileMenu">
                 <ion-icon :icon="menuOutline" />
               </button>
 
               <div>
-                <h2>{{ activePage }}</h2>
-                <p>Welcome to your management workspace.</p>
+                <component :is="activePage === 'Dashboard' ? 'h2' : 'h1'">{{ activePage }}</component>
+
               </div>
             </div>
 
             <div class="topbar-right">
-              <div class="system-status">
-                <span class="status-dot"></span>
-                System Online
-              </div>
 
-              <button class="notification-btn" aria-label="Notifications">
-                <ion-icon :icon="notificationsOutline" />
-              </button>
 
               <div class="topbar-avatar">{{ initials }}</div>
             </div>
@@ -103,14 +92,19 @@
                     Good day, {{ firstName }}!
                   </h1>
 
-                  <p>
-                    Here's an overview of your DOST TechAssist AI workspace.
-                  </p>
+                  <p>Review recommendations and track cases that need attention.</p>
                 </div>
               </div>
 
+              <workspace-skeleton v-if="summaryLoading" label="Loading workspace statistics" />
+              <p v-else-if="summaryError" class="mp-feedback" role="alert">{{ summaryError }}</p>
+              <section v-if="summary" class="staff-priority" aria-label="Needs attention">
+                <button type="button" @click="setPage('Technology Recommendations')"><strong class="mp-metric">{{ summary.pendingReviews }}</strong><span>Recommendations awaiting review</span><ion-icon :icon="timeOutline" aria-hidden="true" /></button>
+                <button type="button" @click="setPage('Assigned Cases')"><strong class="mp-metric">{{ summary.openCases }}</strong><span>Open cases</span><ion-icon :icon="pulseOutline" aria-hidden="true" /></button>
+              </section>
+
               <!-- Statistics -->
-              <div class="stats-grid">
+              <div v-if="summary" class="stats-grid">
 
                 <div class="stat-card">
                   <div class="stat-top">
@@ -121,17 +115,6 @@
                   </div>
                   <h2>{{ summary?.businessCount ?? '—' }}</h2>
                   <p>Registered businesses</p>
-                </div>
-
-                <div class="stat-card">
-                  <div class="stat-top">
-                    <span>Pending Reviews</span>
-                    <div class="stat-icon orange">
-                      <ion-icon :icon="timeOutline" />
-                    </div>
-                  </div>
-                  <h2>{{ summary?.pendingReviews ?? '—' }}</h2>
-                  <p>Recommendations awaiting DOST review</p>
                 </div>
 
                 <div class="stat-card">
@@ -159,13 +142,13 @@
               </div>
 
               <!-- Main dashboard grid -->
-              <div class="dashboard-grid">
+              <div v-if="summary" class="dashboard-grid">
 
                 <section class="content-card overview-card">
                   <div class="card-heading">
                     <div>
                       <h3>Assessment Overview</h3>
-                      <p>Assessment records will appear here.</p>
+                      <p>Readiness and recommendation totals</p>
                     </div>
                     <ion-icon :icon="analyticsOutline" />
                   </div>
@@ -175,11 +158,7 @@
                     <div><strong>{{ summary.approvedReviews }}</strong><span>Approved recommendations</span></div>
                     <div><strong>{{ summary.pendingReviews }}</strong><span>Awaiting your review</span></div>
                   </div>
-                  <div v-else class="empty-state">
-                    <ion-icon :icon="barChartOutline" />
-                    <h4>No assessment data yet</h4>
-                    <p>Assessment statistics will be displayed once MSME records are available.</p>
-                  </div>
+
                 </section>
 
                 <section class="content-card activity-card">
@@ -202,8 +181,7 @@
               <!-- Quick actions -->
               <section class="quick-section">
                 <div class="section-heading">
-                  <h3>Quick Actions</h3>
-                  <p>Access your frequently used features.</p>
+                  <h3>Workspace tools</h3>
                 </div>
 
                 <div class="quick-grid">
@@ -218,7 +196,7 @@
                     <strong>
                       {{ role === 'admin' ? 'Manage Users' : 'MSME Applications' }}
                     </strong>
-                    <span>Open management</span>
+
                   </button>
 
                   <button
@@ -229,7 +207,7 @@
                       <ion-icon :icon="clipboardOutline" />
                     </div>
                     <strong>Assessments</strong>
-                    <span>Manage assessments</span>
+
                   </button>
 
                   <button
@@ -240,7 +218,7 @@
                       <ion-icon :icon="bulbOutline" />
                     </div>
                     <strong>Technology Matching</strong>
-                    <span>Review solutions</span>
+
                   </button>
 
                   <button
@@ -250,8 +228,8 @@
                     <div class="quick-icon green">
                       <ion-icon :icon="documentTextOutline" />
                     </div>
-                    <strong>Generate Reports</strong>
-                    <span>View reporting</span>
+                    <strong>Reports</strong>
+
                   </button>
 
                 </div>
@@ -301,7 +279,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, type Component } from 'vue';
+import { computed, nextTick, onMounted, ref, type Component } from 'vue';
 import { useRouter } from 'vue-router';
 
 import {
@@ -322,11 +300,9 @@ import {
   personOutline,
   logOutOutline,
   menuOutline,
-  notificationsOutline,
   timeOutline,
   checkmarkCircleOutline,
   analyticsOutline,
-  barChartOutline,
   pulseOutline,
   bulbOutline,
   chatbubblesOutline,
@@ -336,6 +312,8 @@ import {
 import { auth } from '@/firebase';
 import { getUserProfile, logoutUser } from '@/services/authService';
 import { getReportSummary } from '@/services/workspaceService';
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
+import BrandLockup from '@/components/BrandLockup.vue';
 import MsmeTable from '@/components/staff/MsmeTable.vue';
 import AssessmentTable from '@/components/staff/AssessmentTable.vue';
 import RecommendationReview from '@/components/staff/RecommendationReview.vue';
@@ -349,6 +327,9 @@ const router = useRouter();
 const profile = ref<UserProfile | null>(null);
 const activePage = ref('Dashboard');
 const mobileMenu = ref(false);
+const mobileMenuButton = ref<HTMLButtonElement | null>(null);
+const summaryLoading = ref(true);
+const summaryError = ref('');
 const summary = ref<Awaited<ReturnType<typeof getReportSummary>> | null>(null);
 
 const role = computed(() => profile.value?.role || 'dost');
@@ -424,12 +405,26 @@ const currentIcon = computed(() => {
   )?.icon || documentTextOutline;
 });
 
+async function toggleMobileMenu() {
+  if (mobileMenu.value) return closeMobileMenu();
+  mobileMenu.value = true;
+  await nextTick();
+  document.querySelector<HTMLButtonElement>('#staff-navigation .nav-item')?.focus();
+}
+
+function closeMobileMenu() {
+  if (!mobileMenu.value) return;
+  mobileMenu.value = false;
+  mobileMenuButton.value?.focus();
+}
+
 function setPage(page: string) {
   activePage.value = page;
-  mobileMenu.value = false;
+  closeMobileMenu();
 }
 
 function navigate(item: NavItem) {
+  closeMobileMenu();
   if (item.route) {
     router.push(item.route);
     return;
@@ -476,13 +471,16 @@ onMounted(async () => {
     summary.value = await getReportSummary(true);
   } catch (error) {
     console.error('Could not load dashboard statistics:', error);
+    summaryError.value = 'Dashboard totals could not be loaded. Open a workspace tool to continue.';
+  } finally {
+    summaryLoading.value = false;
   }
 });
 </script>
 
 <style scoped>
 .dashboard-content {
-  --background: #f4f7fb;
+  --background: var(--mp-bg);
 }
 
 .app-layout {
@@ -496,7 +494,7 @@ onMounted(async () => {
 .sidebar {
   width: 260px;
   min-width: 260px;
-  background: #102a43;
+  background: var(--mp-night);
   color: white;
   display: flex;
   flex-direction: column;
@@ -516,28 +514,6 @@ onMounted(async () => {
   border-bottom: 1px solid rgba(255,255,255,.12);
 }
 
-.brand-icon {
-  height: 43px;
-  width: 43px;
-  background: white;
-  color: #102a43;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  font-size: 15px;
-  font-weight: 900;
-}
-
-.sidebar-brand h2 {
-  font-size: 15px;
-  margin: 0 0 4px;
-  font-weight: 800;
-}
-
-.sidebar-brand span {
-  font-size: 9px;
-  color: #a9bed1;
-}
 
 .profile-mini {
   display: flex;
@@ -621,7 +597,7 @@ onMounted(async () => {
 }
 
 .nav-item.active {
-  background: #1769aa;
+  background: var(--mp-accent);
   color: white;
   font-weight: 700;
 }
@@ -678,8 +654,8 @@ onMounted(async () => {
   gap: 15px;
 }
 
-.topbar-left h2 {
-  color: #102a43;
+.topbar-left :is(h1, h2) {
+  color: var(--mp-ink);
   font-size: 17px;
   margin: 0 0 5px;
   font-weight: 800;
@@ -737,7 +713,7 @@ onMounted(async () => {
 }
 
 .section-eyebrow {
-  color: #1769aa;
+  color: var(--mp-accent);
   font-size: 9px;
   letter-spacing: 1.4px;
   font-weight: 800;
@@ -745,7 +721,7 @@ onMounted(async () => {
 }
 
 .welcome-section h1 {
-  color: #102a43;
+  color: var(--mp-ink);
   font-size: 27px;
   font-weight: 850;
   margin: 0 0 9px;
@@ -781,7 +757,7 @@ onMounted(async () => {
 }
 
 .stat-top > span {
-  color: #718096;
+  color: var(--mp-muted);
   font-size: 10px;
   font-weight: 600;
 }
@@ -799,7 +775,7 @@ onMounted(async () => {
 
 .blue {
   background: #e7f1fc;
-  color: #1769aa;
+  color: var(--mp-accent);
 }
 
 .orange {
@@ -820,7 +796,7 @@ onMounted(async () => {
 .stat-card h2 {
   font-size: 27px;
   font-weight: 850;
-  color: #102a43;
+  color: var(--mp-ink);
   margin: 20px 0 6px;
 }
 
@@ -854,7 +830,7 @@ onMounted(async () => {
 
 .card-heading h3,
 .section-heading h3 {
-  color: #102a43;
+  color: var(--mp-ink);
   font-size: 14px;
   font-weight: 800;
   margin: 0 0 6px;
@@ -869,7 +845,7 @@ onMounted(async () => {
 
 .card-heading > ion-icon {
   font-size: 22px;
-  color: #1769aa;
+  color: var(--mp-accent);
 }
 
 .empty-state {
@@ -935,7 +911,7 @@ onMounted(async () => {
 }
 
 .quick-card:hover {
-  border-color: #1769aa;
+  border-color: var(--mp-accent);
   transform: translateY(-2px);
 }
 
@@ -965,14 +941,14 @@ onMounted(async () => {
   height: 65px;
   border-radius: 15px;
   background: #e7f1fc;
-  color: #1769aa;
+  color: var(--mp-accent);
   display: grid;
   place-items: center;
   font-size: 30px;
 }
 
 .module-placeholder h2 {
-  color: #102a43;
+  color: var(--mp-ink);
   font-size: 22px;
   margin: 22px 0 8px;
 }
@@ -984,7 +960,7 @@ onMounted(async () => {
 }
 
 .module-placeholder ion-button {
-  --background: #1769aa;
+  --background: var(--mp-accent);
 }
 
 /* Responsive */
@@ -1038,7 +1014,7 @@ onMounted(async () => {
     gap: 9px;
   }
 
-  .topbar-left h2 {
+  .topbar-left :is(h1, h2) {
     font-size: 14px;
   }
 
@@ -1085,12 +1061,37 @@ onMounted(async () => {
 
 .overview-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; margin-top: 8px; }
 .overview-stats div { background: #f5f8fb; border-radius: 12px; padding: 16px; }
-.overview-stats strong { display: block; font-size: 28px; color: #102a43; }
-.overview-stats span { color: #718096; font-size: 13px; }
+.overview-stats strong { display: block; font-size: 28px; color: var(--mp-ink); }
+.overview-stats span { color: var(--mp-muted); font-size: 13px; }
 .module-panel { padding: 22px; }
-.module-panel h3 { margin: 0 0 14px; color: #102a43; }
+.module-panel h3 { margin: 0 0 14px; color: var(--mp-ink); }
 .profile-lines { display: grid; }
 .profile-lines div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #edf1f5; }
-.profile-lines span { color: #718096; }
-.profile-lines strong { color: #102a43; }
+.profile-lines span { color: var(--mp-muted); }
+.profile-lines strong { color: var(--mp-ink); }
+.sidebar { overflow-y: auto; overscroll-behavior: contain; padding-top: max(22px, var(--ion-safe-area-top, 0px)); padding-bottom: max(18px, var(--ion-safe-area-bottom, 0px)); }
+.sidebar-scrim { display: none; }
+.staff-priority { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.staff-priority button { position: relative; display: grid; gap: 5px; background: var(--mp-night); color: var(--mp-night-text); text-align: left; cursor: pointer; border-radius: var(--mp-radius); padding: 18px 42px 18px 18px; }
+.staff-priority button:hover { background: var(--mp-night-panel); }
+.staff-priority strong { font-size: 28px; color: var(--mp-accent-bright); }
+.staff-priority span { line-height: 1.35; }
+.staff-priority ion-icon { position: absolute; top: 20px; right: 16px; color: var(--mp-accent-bright); font-size: 20px; }
+.main-content, .content-card { min-width: 0; }
+.stat-card h2, .overview-stats strong { font-variant-numeric: tabular-nums; }
+.nav-item { min-height: 44px; }
+.nav-item.active { color: #fff; }
+.mobile-menu-btn { min-width: 44px; min-height: 44px; }
+@media (min-width: 1101px) { .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 850px) {
+  .sidebar { visibility: hidden; transform: translateX(-100%); left: 0; transition: transform 180ms ease, visibility 180ms; max-width: calc(100% - 32px); }
+  .sidebar.sidebar-open { visibility: visible; transform: translateX(0); }
+  .sidebar-scrim { display: block; position: fixed; inset: 0; z-index: 9; background: #101b2b99; }
+}
+@media (max-width: 480px) { .staff-priority { grid-template-columns: minmax(0, 1fr); } .module-panel { padding: 13px; } .stat-top > span { font-size: 11px; } }
+@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+.nav-item { font-size: 13px; }
+.welcome-section p, .card-heading p, .stat-card p { color: var(--mp-muted); font-size: 13px; }
+.topbar-left :is(h1, h2) { font-size: clamp(16px, 3.5vw, 20px); }
+.quick-card { min-height: 94px; }
 </style>

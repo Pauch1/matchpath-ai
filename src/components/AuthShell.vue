@@ -3,22 +3,13 @@
     <ion-content :fullscreen="true">
       <div class="shell">
         <aside class="brand-panel">
-          <router-link to="/home" class="brand">
-            <span class="logo">TA</span>
-            <span><strong>DOST TechAssist AI</strong><small>Technology Assistance Platform</small></span>
-          </router-link>
+          <router-link to="/home" class="home-link" aria-label="MatchPath AI home"><brand-lockup /></router-link>
           <div class="pitch">
             <h2>{{ headline }}</h2>
             <p>{{ blurb }}</p>
-            <ul>
-              <li><ion-icon :icon="checkmarkCircleOutline" /> Needs assessment and technology matching</li>
-              <li><ion-icon :icon="checkmarkCircleOutline" /> Recommendations reviewed by DOST personnel</li>
-              <li><ion-icon :icon="checkmarkCircleOutline" /> Links to verified experts and institutions</li>
-            </ul>
           </div>
-          <small class="copy">© 2026 DOST TechAssist AI</small>
+          <span class="team">Team Mix N’ Match</span>
         </aside>
-
         <main class="form-panel">
           <div class="card"><slot /></div>
         </main>
@@ -28,30 +19,26 @@
 </template>
 
 <script setup lang="ts">
-import { IonPage, IonContent, IonIcon } from '@ionic/vue';
-import { checkmarkCircleOutline } from 'ionicons/icons';
+import { IonPage, IonContent } from '@ionic/vue';
+import BrandLockup from '@/components/BrandLockup.vue';
 
 defineProps<{ headline: string; blurb: string }>();
 </script>
 
 <style scoped>
-ion-content { --background: #f4f7fb; }
-.shell { min-height: 100%; display: grid; grid-template-columns: 1fr 1fr; }
-.brand-panel { background: #102a43; color: #fff; padding: 36px 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; }
-.brand { display: flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; }
-.brand small { display: block; color: #9fb3c8; font-size: 12px; }
-.logo { width: 42px; height: 42px; border-radius: 11px; background: #1769aa; display: grid; place-items: center; font-weight: 800; }
-.pitch h2 { font-size: clamp(24px, 3vw, 34px); line-height: 1.2; margin: 0 0 12px; }
-.pitch p { color: #bcccdc; line-height: 1.6; margin: 0 0 22px; }
-.pitch ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; color: #d9e2ec; }
-.pitch li { display: flex; gap: 10px; align-items: center; }
-.pitch ion-icon { color: #4fb3f6; font-size: 20px; flex: none; }
-.copy { color: #829ab1; }
-.form-panel { display: grid; place-items: center; padding: 32px 20px; }
-.card { width: 100%; max-width: 440px; background: #fff; border: 1px solid #e2eaf1; border-radius: 16px; padding: 32px; box-shadow: 0 10px 30px rgba(16, 42, 67, 0.07); color: #102a43; }
-@media (max-width: 820px) {
-  .shell { grid-template-columns: 1fr; }
-  .brand-panel { padding: 22px 24px; }
-  .pitch ul, .copy { display: none; }
+.shell { min-height: 100%; display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
+.brand-panel { display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: clamp(22px, 6vw, 76px); background: var(--mp-night); color: var(--mp-night-text); }
+.home-link { align-self: flex-start; color: inherit; text-decoration: none; }
+.pitch { max-width: 430px; }
+.pitch h2 { font-size: clamp(32px, 4.5vw, 61px); line-height: 1.04; margin: 0 0 20px; }
+.pitch p, .team { color: var(--mp-night-muted); line-height: 1.65; }
+.team { font-size: 13px; }
+.form-panel { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: clamp(14px, 5vw, 56px); }
+.card { width: 100%; min-width: 0; max-width: 480px; border: 1px solid var(--mp-border); border-radius: var(--mp-radius); padding: clamp(20px, 5vw, 38px); background: var(--mp-surface); color: var(--mp-ink); }
+@media (max-width: 720px) {
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .brand-panel { padding: 14px max(16px, env(safe-area-inset-left)); }
+  .pitch, .team { display: none; }
+  .form-panel { place-items: start center; padding-top: 24px; }
 }
 </style>
