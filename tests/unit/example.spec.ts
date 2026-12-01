@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { buildPathway, budgetFit, matchTechnologies, overallReadiness } from '@/services/matchingEngine';
+
 import { chunk, rank } from '@/services/knowledgeService';
+import { buildPathway, budgetFit, matchTechnologies, overallReadiness } from '@/services/matchingEngine';
 import type { AssessmentAnswers } from '@/types/workspace';
 
 const base: AssessmentAnswers = {
@@ -36,6 +37,37 @@ describe('matching engine', () => {
     expect(budgetFit(12000, 'low')).toBe('stretch');
     expect(budgetFit(60000, 'low')).toBe('beyond');
     expect(budgetFit(1, 'unknown')).toBe('unknown');
+    expect(budgetFit(25000, 'low', 30000)).toBe('within');
+    expect(budgetFit(25000, 'medium', 10000)).toBe('beyond');
+  });
+
+  test('guided food-processing drying assessment ranks cabinet dryer and flags budget/power constraints', () => {
+    const dryingAnswers: AssessmentAnswers = {
+      ...base,
+      productionChallenges: ['quality'],
+      budgetRange: 'medium',
+      guided: {
+        version: 1,
+        product: 'Dried mango packs',
+        process: 'Slice, sun-dry, and pack in batches',
+        bottleneck: 'Inconsistent drying when rain or humidity hits',
+        equipment: 'Sun-drying racks',
+        capacity: { amount: 12, unit: 'kg', period: 'Batch' },
+        availablePower: 'No mains power',
+        workspace: 'Limited space',
+        environmentalConditions: ['High humidity'],
+        budgetPhp: 12000,
+        followUps: []
+      }
+    };
+    const matches = matchTechnologies(dryingAnswers, 'Food Processing');
+    const dryer = matches.find((m) => m.techId === 'cabinet-dryer');
+    expect(dryer).toBeDefined();
+    expect(dryer!.feasibility.budget).toBe('beyond');
+    const warningText = dryer!.feasibility.warnings.join(' ');
+    expect(warningText).toMatch(/DOST SETUP/i);
+    expect(warningText).toMatch(/No mains power/i);
+    expect(warningText).toMatch(/Limited space/i);
   });
 
   test('always returns something, even for a very mature business', () => {

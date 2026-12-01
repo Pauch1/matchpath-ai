@@ -1,6 +1,6 @@
 <template>
   <ion-page>
-    <workspace-header title="Technical assistant" :back-href="backHref" />
+    <workspace-header title="Technical assistant" :back-href="backHref" :show-msme-nav="isMsme" />
 
     <ion-content class="ion-padding">
       <div class="content">
@@ -8,19 +8,33 @@
         <p>Search approved DOST references. When AI is available, it uses your question and the matching excerpts to draft an answer.</p></header>
 
         <section class="mp-detail question-card" aria-label="Ask a question">
-        <ion-item>
-          <ion-textarea v-model="question" label="Your question" label-placement="stacked" :auto-grow="true" :maxlength="600"
-            placeholder="e.g. What support is available for upgrading food processing equipment?" />
-        </ion-item>
-        <ion-button :disabled="asking || question.trim().length < 3" @click="ask">{{ asking ? 'Searching references…' : 'Ask' }}</ion-button>
+          <div v-if="!isStaff" class="starter-chips" aria-label="Example questions">
+            <button
+              v-for="sample in starterQuestions"
+              :key="sample"
+              type="button"
+              class="starter-chip"
+              @click="question = sample"
+            >
+              {{ sample }}
+            </button>
+          </div>
+          <ion-item>
+            <ion-textarea v-model="question" label="Your question" label-placement="stacked" :auto-grow="true" :maxlength="600"
+              placeholder="e.g. What support is available for upgrading food processing equipment?" />
+          </ion-item>
+          <ion-button :disabled="asking || question.trim().length < 3" @click="ask">{{ asking ? 'Searching references…' : 'Ask' }}</ion-button>
         </section>
-        <p v-if="error" class="mp-feedback" role="alert">{{ error }}</p>
+        <div v-if="error" class="mp-error-box">
+          <p class="mp-feedback" role="alert">{{ error }}</p>
+          <ion-button v-if="question.trim().length >= 3" fill="outline" @click="ask">Try again</ion-button>
+        </div>
         <workspace-skeleton v-if="asking" label="Searching approved references" :cards="1" />
 
         <ion-card v-if="result && !asking" aria-live="polite">
           <ion-card-header>
             <ion-card-title>Answer</ion-card-title>
-            <ion-badge :color="result.grounded ? 'success' : 'warning'">{{ result.mode === 'deepseek' ? 'DeepSeek · cited answer' : result.grounded ? 'Reference excerpts' : 'No matching reference' }}</ion-badge>
+            <ion-badge :color="result.grounded ? 'success' : 'warning'">{{ result.mode === 'deepseek' ? 'AI · cited answer' : result.grounded ? 'Reference excerpts' : 'No matching reference' }}</ion-badge>
           </ion-card-header>
           <ion-card-content>
             <section class="asked-question" aria-label="Question asked"><h2>Question asked</h2><p>{{ askedQuestion }}</p></section>
@@ -76,7 +90,13 @@ const asking = ref(false);
 const result = ref<AssistantAnswer | null>(null);
 const error = ref('');
 const isStaff = ref(false);
+const isMsme = ref(false);
 const backHref = ref('/home');
+const starterQuestions = [
+  'How do I qualify for DOST SETUP equipment support?',
+  'What should I check before buying a food cabinet dryer?',
+  'Who can help test moisture and shelf life in MIMAROPA?'
+];
 const docCount = ref(0);
 const saving = ref(false);
 const saved = ref('');
@@ -120,9 +140,10 @@ onMounted(async () => {
     const p = await getCurrentProfile();
     if (p) {
       isStaff.value = p.role === 'admin' || p.role === 'dost';
+      isMsme.value = p.role === 'msme';
       backHref.value = DASHBOARD_ROUTES[p.role];
     }
-    docCount.value = (await listKnowledge()).length;
+    if (isStaff.value) docCount.value = (await listKnowledge()).length;
   } catch (e) {
     error.value = asError(e);
   }
@@ -136,6 +157,9 @@ ion-card { margin: 18px 0; }
 .answer { white-space: pre-wrap; color: var(--ion-text-color) !important; }
 .disclaimer { font-size: 12px; color: var(--ion-color-medium); }
 .question-card ion-item { --padding-start: 0; }
+.starter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.starter-chip { border: 1px solid var(--mp-border); background: var(--mp-bg); color: var(--mp-ink); border-radius: 999px; padding: 7px 12px; min-height: 36px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.starter-chip:hover { border-color: var(--mp-accent); background: var(--mp-accent-soft); }
 .asked-question { margin-bottom: 14px; }
 .asked-question h2 { font-size: 17px; }
 .source-list { margin-block: 16px; border-top: 1px solid var(--mp-border); }

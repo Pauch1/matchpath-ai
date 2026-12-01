@@ -40,3 +40,5 @@ npm-debug.log*
 .env
 .env.local
 .env.*.local
+.local-data/
+.impeccable/

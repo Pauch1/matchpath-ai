@@ -4,7 +4,7 @@ import type {
   Feasibility,
   PathwayStep,
   TechnologyRecommendation
-} from '@/types/workspace';
+} from '../types/workspace';
 
 /**
  * Rules-based technology matching, feasibility screening and pathway builder.
@@ -69,20 +69,20 @@ export const CATALOG: CatalogItem[] = [
     skills: 'Basic spreadsheet or app literacy.',
     maintenance: 'Regular stock updates and data backup.',
     industries: ['Retail', 'Food Processing', 'Manufacturing', 'Agriculture'],
-    need: (a) => {
-      if (a.inventoryManagement === 'software' || a.inventoryManagement === 'na') return none;
-      const reasons = [
-        a.inventoryManagement === 'manual'
-          ? 'You track inventory manually or on paper.'
-          : 'You track inventory in spreadsheets, which are harder to keep accurate as you grow.'
-      ];
-      let score = a.inventoryManagement === 'manual' ? 40 : 28;
-      if (a.productionChallenges.includes('inventory')) {
-        score += 10;
-        reasons.push('You listed inventory tracking as a challenge.');
-      }
-      return { score, reasons };
-    }
+    need: (a: AssessmentAnswers): Need =>
+      a.inventoryManagement === 'software' || a.inventoryManagement === 'na' ? none : (() => {
+        const reasons = [
+          a.inventoryManagement === 'manual'
+            ? 'You track inventory manually or on paper.'
+            : 'You track inventory in spreadsheets, which are harder to keep accurate as you grow.'
+        ];
+        let score = a.inventoryManagement === 'manual' ? 40 : 28;
+        if (a.productionChallenges.includes('inventory')) {
+          score += 10;
+          reasons.push('You listed inventory tracking as a challenge.');
+        }
+        return { score, reasons };
+      })()
   },
   {
     id: 'bookkeeping',
@@ -95,7 +95,7 @@ export const CATALOG: CatalogItem[] = [
     infrastructure: 'Smartphone or computer.',
     skills: 'Basic bookkeeping knowledge; short training recommended.',
     maintenance: 'Weekly entries; subscription or annual renewal for some tools.',
-    need: (a) => {
+    need: (a: AssessmentAnswers): Need => {
       if (a.accountingMethod === 'software') return none;
       const reasons = [
         a.accountingMethod === 'manual'
@@ -122,7 +122,7 @@ export const CATALOG: CatalogItem[] = [
     infrastructure: 'Reliable internet and a smartphone.',
     skills: 'Basic social media or web page editing.',
     maintenance: 'Regular posting and inquiry replies; domain/hosting renewal if a website is used.',
-    need: (a) => {
+    need: (a: AssessmentAnswers): Need => {
       if (a.onlinePresence === 'website' || a.onlinePresence === 'ecommerce') return none;
       let score = a.onlinePresence === 'none' ? 38 : 22;
       const reasons = [
@@ -150,7 +150,7 @@ export const CATALOG: CatalogItem[] = [
     skills: 'Order handling, customer service and basic digital payments.',
     maintenance: 'Daily order monitoring; platform fees and logistics costs.',
     industries: ['Retail', 'Food Processing', 'Agriculture', 'Manufacturing'],
-    need: (a) => {
+    need: (a: AssessmentAnswers): Need => {
       if (a.onlinePresence === 'ecommerce') return none;
       if (!(a.goals.includes('online') || a.goals.includes('sales'))) return none;
       return { score: 30, reasons: ['You want to expand online or increase sales and do not yet have an e-commerce channel.'] };
@@ -168,7 +168,7 @@ export const CATALOG: CatalogItem[] = [
     skills: 'Staff trained on the checklist routine.',
     maintenance: 'Daily logging and monthly review.',
     industries: ['Food Processing', 'Manufacturing', 'Agriculture'],
-    need: (a) => {
+    need: (a: AssessmentAnswers): Need => {
       let score = 0;
       const reasons: string[] = [];
       if (a.productionChallenges.includes('quality')) {
@@ -195,7 +195,7 @@ export const CATALOG: CatalogItem[] = [
     skills: 'Operators able to adopt revised procedures or new equipment.',
     maintenance: 'Depends on the equipment recommended.',
     industries: ['Food Processing', 'Manufacturing', 'Agriculture'],
-    need: (a) => {
+    need: (a: AssessmentAnswers): Need => {
       let score = 0;
       const reasons: string[] = [];
       if (a.productionChallenges.includes('slow')) {
@@ -236,14 +236,89 @@ export const CATALOG: CatalogItem[] = [
     infrastructure: 'Existing devices; optional external drive or cloud storage.',
     skills: 'Basic device and account management.',
     maintenance: 'Quarterly review.',
-    need: (a) =>
+    need: (a: AssessmentAnswers): Need =>
       a.digitalMaturity >= 4
         ? { score: 25, reasons: ['Your digital baseline is strong; protecting systems and data is a useful next step.'] }
         : none
+  },
+  {
+    id: 'cabinet-dryer',
+    title: 'Mechanical Cabinet Dryer',
+    category: 'Food Processing Equipment',
+    description:
+      'Enclosed heated-air cabinet dryer with controlled temperature and airflow for consistent batch drying independent of rain or humidity.',
+    benefits: ['Consistent moisture content across batches', 'Protected from rain, dust, and pests', 'Shorter, predictable drying cycles'],
+    costMin: 25000, costMax: 85000, needsInternet: false, minMaturity: 1, phase: 2, weeks: 6,
+    prerequisites: 'Confirmed batch volume, moisture target, and electrical supply check.',
+    infrastructure: 'Dedicated indoor space with single-phase or 3-phase supply and exhaust ventilation.',
+    skills: 'Basic tray loading, temperature monitoring, and sanitation routine.',
+    maintenance: 'Clean trays after every batch; periodic fan, heater, and thermostat inspection.',
+    industries: ['Food Processing', 'Agriculture'],
+    need: (a: AssessmentAnswers): Need => {
+      const guided = a.guided;
+      if (!guided) return none;
+      const text = [guided.product, guided.process, guided.bottleneck, guided.equipment].join(' ').toLowerCase();
+      if (!/\b(dry|drying|dried|sun[- ]?dry|dehydrat|moisture)\b/.test(text)) return none;
+      const reasons = ['Your current process or bottleneck involves drying consistency.'];
+      let score = 42;
+      if (guided.environmentalConditions.some((c) => /humidity|rain/i.test(c))) {
+        score += 8;
+        reasons.push('Site humidity or rain directly impacts open-air drying.');
+      }
+      return { score, reasons };
+    }
+  },
+  {
+    id: 'vacuum-packaging',
+    title: 'Vacuum Sealer and Food-Grade Packaging Unit',
+    category: 'Packaging Equipment',
+    description:
+      'Commercial tabletop vacuum or impulse sealer with moisture-barrier pouches to extend shelf life and meet retail labeling readiness.',
+    benefits: ['Longer product shelf life', 'Reduced spoilage in humid storage', 'Retail-ready seal consistency'],
+    costMin: 8000, costMax: 35000, needsInternet: false, minMaturity: 1, phase: 2, weeks: 4,
+    prerequisites: 'Food-grade pouch sizing and FDA/BFAD labeling checklist.',
+    infrastructure: 'Clean dry packing table and standard 220V outlet.',
+    skills: 'Short operator training on seal timing and pouch inspection.',
+    maintenance: 'Wipe seal bar daily; replace Teflon tape and silicone strip periodically.',
+    industries: ['Food Processing', 'Agriculture', 'Manufacturing'],
+    need: (a: AssessmentAnswers): Need => {
+      const guided = a.guided;
+      if (!guided) return none;
+      const text = [guided.product, guided.process, guided.bottleneck, guided.equipment].join(' ').toLowerCase();
+      if (!/\b(pack|packaging|seal|sealer|shelf[- ]?life|spoil|spoilage|label)\b/.test(text)) return none;
+      return {
+        score: 40,
+        reasons: ['Your workflow mentions packaging, sealing, or shelf-life consistency.']
+      };
+    }
+  },
+  {
+    id: 'food-mill',
+    title: 'Multi-Commodity Food Mill / Pulverizer',
+    category: 'Food Processing Equipment',
+    description:
+      'Stainless-steel grinder or pulverizer for turning dried root crops, spices, or grains into uniform flour or powder.',
+    benefits: ['Uniform particle size', 'Much faster batch turnaround than manual pounding', 'Higher value-added output'],
+    costMin: 18000, costMax: 75000, needsInternet: false, minMaturity: 1, phase: 2, weeks: 6,
+    prerequisites: 'Consistent raw-material dryness (<10–12% moisture) before milling.',
+    infrastructure: 'Dedicated clean processing corner, stable power supply, and dust control.',
+    skills: 'Safe feed-rate control, screen changes, and dry-cleaning protocol.',
+    maintenance: 'Clean chamber and screens after each run; check bearings and belts monthly.',
+    industries: ['Food Processing', 'Agriculture'],
+    need: (a: AssessmentAnswers): Need => {
+      const guided = a.guided;
+      if (!guided) return none;
+      const text = [guided.product, guided.process, guided.bottleneck, guided.equipment].join(' ').toLowerCase();
+      if (!/\b(mill|milling|grind|grinding|pulveriz|powder|flour|crush)\b/.test(text)) return none;
+      return {
+        score: 40,
+        reasons: ['Your process or bottleneck describes grinding, milling, or powder processing.']
+      };
+    }
   }
 ];
 
-export const phaseLabel = (p: 1 | 2 | 3) =>
+export const phaseLabel = (p: 1 | 2 | 3): string =>
   p === 1 ? 'Phase 1 · Foundation' : p === 2 ? 'Phase 2 · Core tools' : 'Phase 3 · Growth';
 
 const BUDGET_CEILING: Record<string, number | null> = {
@@ -253,7 +328,12 @@ const BUDGET_CEILING: Record<string, number | null> = {
   unknown: null
 };
 
-export function budgetFit(costMin: number, budgetRange: string): BudgetFit {
+export function budgetFit(costMin: number, budgetRange: string, budgetPhp?: number | null): BudgetFit {
+  if (typeof budgetPhp === 'number' && Number.isFinite(budgetPhp) && budgetPhp >= 0) {
+    if (costMin <= budgetPhp) return 'within';
+    if (costMin <= budgetPhp * 1.5) return 'stretch';
+    return 'beyond';
+  }
   const ceiling = BUDGET_CEILING[budgetRange] ?? null;
   if (ceiling === null) return 'unknown';
   if (costMin <= ceiling) return 'within';
@@ -307,11 +387,33 @@ export function matchTechnologies(answers: AssessmentAnswers, industry = ''): Ma
     score += Math.max(0, readiness);
 
     // Budget (0–20)
-    const fit = budgetFit(item.costMin, answers.budgetRange);
+    const fit = budgetFit(item.costMin, answers.budgetRange, answers.guided?.budgetPhp);
     score += fit === 'within' ? 20 : fit === 'unknown' ? 10 : fit === 'stretch' ? 8 : 0;
-    if (fit === 'stretch') warnings.push('Likely above your stated budget; consider phasing or financing support.');
-    if (fit === 'beyond') warnings.push('Beyond your stated budget; explore DOST programs or financing before committing.');
+    if (fit === 'stretch') warnings.push('Likely above your stated budget; consider phasing or DOST SETUP support.');
+    if (fit === 'beyond') warnings.push('Beyond your stated budget; explore DOST SETUP or financing before committing.');
     if (fit === 'unknown') warnings.push('Budget not yet determined; confirm costs before committing.');
+
+    // Site, utility, and environmental feasibility checks when guided assessment details exist
+    if (answers.guided && item.costMin >= 8000) {
+      const power = answers.guided.availablePower;
+      if (/no mains power/i.test(power)) {
+        score -= 5;
+        warnings.push('No mains power reported; verify solar/hybrid or generator sizing before selecting powered equipment.');
+      } else if (/unreliable|not verified/i.test(power)) {
+        score -= 3;
+        warnings.push(`Site power needs verification (${power}) to avoid equipment damage or downtime.`);
+      }
+      const space = answers.guided.workspace;
+      if (/limited space|not yet confirmed|no physical setup/i.test(space)) {
+        warnings.push(`Check physical installation clearance and ventilation (${space}).`);
+      }
+      if (answers.guided.environmentalConditions.some((c) => /flooding/i.test(c))) {
+        warnings.push('Protect electrical controls and raised platforms against heavy rain or flooding.');
+      }
+      if (answers.guided.environmentalConditions.some((c) => /limited water/i.test(c))) {
+        warnings.push('Confirm sanitation water supply needed for food-grade cleaning between batches.');
+      }
+    }
 
     const fitScore = Math.max(0, Math.min(100, Math.round(score)));
     const feasibility: Feasibility = {
@@ -360,7 +462,7 @@ export function matchTechnologies(answers: AssessmentAnswers, industry = ''): Ma
         ];
   }
 
-  return results.sort((x, y) => y.fitScore - x.fitScore).slice(0, 6);
+  return results.sort((x, y) => y.fitScore - x.fitScore).slice(0, 8);
 }
 
 export function overallReadiness(a: AssessmentAnswers): number {

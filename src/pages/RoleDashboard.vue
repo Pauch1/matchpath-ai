@@ -89,7 +89,7 @@ import {
   personCircleOutline
 } from 'ionicons/icons';
 
-import { auth } from '@/firebase';
+import { auth } from '@/services/apiClient';
 import {
   getUserProfile,
   logoutUser

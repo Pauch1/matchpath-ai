@@ -1,6 +1,6 @@
 <template>
   <ion-page>
-    <workspace-header title="Directory" :back-href="backHref" />
+    <workspace-header title="Directory" :back-href="backHref" :show-msme-nav="isMsme" />
 
     <ion-content class="ion-padding">
       <div class="content">
@@ -17,7 +17,10 @@
           </ion-segment>
         </div>
 
-        <p v-if="error" class="mp-feedback" role="alert">{{ error }}</p>
+        <div v-if="error" class="mp-error-box">
+          <p class="mp-feedback" role="alert">{{ error }}</p>
+          <ion-button fill="outline" @click="load">Try again</ion-button>
+        </div>
         <workspace-skeleton v-if="loading" label="Loading directory entries" />
 
         <div class="directory-grid">
@@ -38,7 +41,10 @@
 
         </div>
         <ion-card v-if="!loading && !error && !filtered.length">
-          <ion-card-content>No entries found. {{ isAdmin ? 'Add the first one below.' : 'DOST has not published matching entries yet.' }}</ion-card-content>
+          <ion-card-content>
+            <p class="empty-copy">No entries found. {{ isAdmin ? 'Add the first one below.' : 'DOST has not published matching entries yet.' }}</p>
+            <ion-button v-if="search || type !== 'all'" fill="outline" size="small" @click="clearFilters">Clear filters</ion-button>
+          </ion-card-content>
         </ion-card>
 
         <!-- Admin-only: manage the directory -->
@@ -86,6 +92,7 @@ const loading = ref(true);
 const saving = ref(false);
 const error = ref('');
 const isAdmin = ref(false);
+const isMsme = ref(false);
 const backHref = ref('/home');
 const expertiseText = ref('');
 const form = reactive({ type: 'expert' as DirectoryType, name: '', organization: '', location: '', contact: '', verified: false });
@@ -99,11 +106,14 @@ const filtered = computed(() => {
   );
 });
 
-async function load() {
+async function load(): Promise<void> {
+  loading.value = true;
+  error.value = '';
   try {
     const profile = await getCurrentProfile();
     if (profile) {
       isAdmin.value = profile.role === 'admin';
+      isMsme.value = profile.role === 'msme';
       backHref.value = DASHBOARD_ROUTES[profile.role];
     }
     entries.value = await listDirectory();
@@ -112,6 +122,11 @@ async function load() {
   } finally {
     loading.value = false;
   }
+}
+
+function clearFilters(): void {
+  search.value = '';
+  type.value = 'all';
 }
 
 async function add() {
@@ -149,4 +164,5 @@ ion-card { margin: 14px 0; }
 .directory-grid ion-card { margin: 0; }
 .expertise { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 12px; padding: 0; }
 .expertise li { padding: 4px 8px; background: var(--mp-accent-soft); color: var(--mp-accent); border-radius: 6px; font-size: 13px; }
+.empty-copy { margin: 0 0 10px; }
 </style>

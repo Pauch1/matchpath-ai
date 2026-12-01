@@ -1,6 +1,6 @@
 <template>
   <ion-page>
-    <workspace-header title="Technology matches" back-href="/msme/dashboard" />
+    <workspace-header title="Technology matches" back-href="/msme/dashboard" :show-msme-nav="true" />
 
     <ion-content class="ion-padding">
       <div class="content">
@@ -10,10 +10,17 @@
           Every recommendation is reviewed by DOST personnel before it is treated as final.
         </p></header>
 
-        <ion-button :disabled="initialLoading || loading || !latest" @click="generate">
-          {{ loading ? 'Generating…' : recommendations.length ? 'Regenerate from latest assessment' : 'Generate recommendations' }}
-        </ion-button>
-        <p v-if="error" role="alert" class="mp-feedback">{{ error }}</p>
+        <div class="match-toolbar">
+          <ion-button :disabled="initialLoading || loading || !latest" @click="generate">
+            {{ loading ? 'Generating…' : recommendations.length ? 'Regenerate from latest assessment' : 'Generate recommendations' }}
+          </ion-button>
+          <ion-button v-if="recommendations.length" fill="outline" router-link="/reports">Print case report</ion-button>
+          <ion-button v-if="latest" fill="clear" router-link="/msme/assessment">Start new assessment</ion-button>
+        </div>
+        <div v-if="error" class="mp-error-box">
+          <p role="alert" class="mp-feedback">{{ error }}</p>
+          <ion-button fill="outline" @click="loadMatches">Try again</ion-button>
+        </div>
         <workspace-skeleton v-if="initialLoading || (loading && !recommendations.length)" label="Loading technology matches" :cards="2" />
 
         <details v-if="latest?.answers.guided" class="mp-detail assessment-details">
@@ -51,14 +58,14 @@
           <ion-card-content>
             <p>{{ r.description }}</p>
 
-            <b>Why it fits</b>
+            <h3 class="match-subhead">Why it fits</h3>
             <ul><li v-for="x in r.reasons" :key="x">{{ x }}</li></ul>
 
-            <b>Potential benefits</b>
+            <h3 class="match-subhead">Potential benefits</h3>
             <ul><li v-for="x in r.benefits" :key="x">{{ x }}</li></ul>
 
             <template v-if="r.feasibility">
-              <b>What to verify</b>
+              <h3 class="match-subhead">What to verify</h3>
               <ul>
                 <li><b>Budget:</b> {{ budgetText[r.feasibility.budget] }}</li>
                 <li><b>Infrastructure:</b> {{ r.feasibility.infrastructure }}</li>
@@ -91,7 +98,7 @@ import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
 import { computed, ref } from 'vue';
 import {
   IonPage, IonContent, IonButton, onIonViewWillEnter,
-  IonText, IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent, IonBadge
+  IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent, IonBadge
 } from '@ionic/vue';
 import { buildPathway } from '@/services/matchingEngine';
 import {
@@ -125,7 +132,7 @@ const pathway = computed(() =>
 );
 const totalWeeks = computed(() => pathway.value.at(-1)?.endWeek ?? 0);
 
-onIonViewWillEnter(async () => {
+async function loadMatches(): Promise<void> {
   initialLoading.value = true;
   error.value = '';
   try {
@@ -139,7 +146,9 @@ onIonViewWillEnter(async () => {
   } finally {
     initialLoading.value = false;
   }
-});
+}
+
+onIonViewWillEnter(loadMatches);
 
 async function generate() {
   if (!latest.value || loading.value) return;
@@ -161,6 +170,8 @@ async function generate() {
 <style scoped>
 .content { max-width: 900px; margin: 20px auto; }
 .content > p { color: var(--ion-color-medium); }
+.match-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.match-subhead { margin: 14px 0 6px; font-size: 15px; font-weight: 700; color: var(--mp-ink); }
 ion-card { margin: 18px 0; }
 li { margin: 6px 0; }
 .assessment-details { margin-block: 16px; }

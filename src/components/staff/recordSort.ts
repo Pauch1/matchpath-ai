@@ -2,7 +2,14 @@ import { ref } from 'vue';
 
 type Direction = 'ascending' | 'descending';
 
-export function useRecordSort<Key extends string>(initialKey: Key, initialDirection: Direction) {
+export function useRecordSort<Key extends string>(
+  initialKey: Key,
+  initialDirection: Direction
+): {
+  direction: (key: Key) => Direction | undefined;
+  select: (key: Key, defaultOrder?: Direction) => void;
+  sort: <T>(rows: readonly T[], value: (row: T, key: Key) => string | number) => T[];
+} {
   const active = ref<Key>(initialKey);
   const order = ref<Direction>(initialDirection);
   const direction = (key: Key) => active.value === key ? order.value : undefined;
@@ -30,6 +37,11 @@ const formatter = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZo
 
 export function recordTime(value: unknown): number {
   if (value instanceof Date) return value.getTime();
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
   if (value && typeof value === 'object' && 'toMillis' in value && typeof value.toMillis === 'function') {
     return value.toMillis();
   }

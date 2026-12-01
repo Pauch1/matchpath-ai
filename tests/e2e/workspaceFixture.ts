@@ -3,7 +3,12 @@ import type { Page } from '@playwright/test';
 type Role = 'msme' | 'dost' | 'admin' | 'expert';
 type Scenario = 'normal' | 'empty' | 'error';
 
-export async function useWorkspaceFixture(page: Page, role: Role, scenario: Scenario = 'normal', waitForData = false) {
+export async function useWorkspaceFixture(
+  page: Page,
+  role: Role,
+  scenario: Scenario = 'normal',
+  waitForData = false
+): Promise<void> {
   const roleAccount = { uid: 'fixture-user', fullName: 'Test Member', organization: 'Demo Organization', email: 'member@example.test', role, status: 'active' };
   const business = { id: 'business-1', businessName: 'Morning Harvest', ownerName: 'Test Member', industry: 'Food Processing', employeeCount: 9, address: 'Calapan', email: 'farm@example.test', annualRevenueRange: 'Below ₱300,000' };
   const assessment = { id: 'assessment-1', businessName: business.businessName, industry: business.industry, overallScore: 65, answers: { digitalMaturity: 2, budgetRange: 'medium', connectivity: 'reliable', productionChallenges: ['quality'], guided: { version: 1, product: 'Dried mango',
@@ -22,7 +27,8 @@ export async function useWorkspaceFixture(page: Page, role: Role, scenario: Scen
 
   const data = <T,>(value: T) => scenario === 'empty' ? [] : [value];
   const modules = {
-    firebase: 'export const auth = { currentUser: { uid: "fixture-user", getIdToken: async () => "fixture-id-token" }, authStateReady: async () => {} }; export const db = {}; export default {};',
+    apiClient:
+      'export const auth = { currentUser: { uid: "fixture-user", email: "member@example.test", getIdToken: async () => "fixture-id-token" }, authStateReady: async () => {} }; export class ApiError extends Error {}; export const apiRequest = async () => ({}); export const setSession = () => {}; export const clearSession = () => {}; export const getCachedProfile = () => null; export const getSessionToken = () => "fixture-id-token";',
     authService: [
       'const profile = ' + JSON.stringify(roleAccount),
       'export const getCurrentProfile = async () => profile',
@@ -41,6 +47,7 @@ export async function useWorkspaceFixture(page: Page, role: Role, scenario: Scen
       'export const getMyRecommendations = ' + service(data(match)),
       'export const getReportSummary = ' + service(summary),
       'export const getExpertCases = async () => (' + JSON.stringify(data(expertCase)) + ').map((entry) => ({ ...entry, updatedAt: new Date("2026-11-30T03:00:00Z") }))',
+      'export const getMyCases = ' + service(data({ ...expertCase, updatedAt: '2026-11-30T03:00:00Z' })),
       'export const updateExpertCase = async () => {}',
       'export const submitAssessment = async (answers) => { window.fixtureSubmittedAssessment = answers; return "assessment-1"; }',
       'export const saveBusinessProfile = async () => {}',
@@ -64,7 +71,7 @@ export async function useWorkspaceFixture(page: Page, role: Role, scenario: Scen
       'export const addDirectoryEntry = async () => {}'
     ].join(';\n')
   };
-  await page.route(/\/src\/(?:services\/)?(firebase|authService|workspaceService|staffService|knowledgeService)\.ts(?:\?|$)/, async (route) => {
+  await page.route(/\/src\/services\/(apiClient|authService|workspaceService|staffService|knowledgeService)\.ts(?:\?|$)/, async (route) => {
     const file = new URL(route.request().url()).pathname.split('/').at(-1)?.replace('.ts', '') as keyof typeof modules;
     await route.fulfill({ contentType: 'application/javascript', body: modules[file] });
   });

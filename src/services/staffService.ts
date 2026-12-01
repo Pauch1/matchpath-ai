@@ -1,66 +1,58 @@
-import {
-  addDoc, collection, doc, getDocs, limit, query, serverTimestamp, updateDoc, where
-} from 'firebase/firestore';
-import { auth, db } from '@/firebase';
+import { apiRequest, auth } from '@/services/apiClient';
+import { sortNewestFirst } from '@/services/workspaceService';
 import type { AccountStatus, UserProfile, UserRole } from '@/types/auth';
 import type {
-  AssessmentRecord, BusinessProfile, ExpertCase, ReviewStatus, TechnologyRecommendation
+  AssessmentRecord,
+  BusinessProfile,
+  ExpertCase,
+  ReviewStatus,
+  TechnologyRecommendation
 } from '@/types/workspace';
 
-const uid = () => {
-  const u = auth.currentUser?.uid;
-  if (!u) throw new Error('Your session has expired. Please sign in again.');
-  return u;
+const requireSignedIn = () => {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Your session has expired. Please sign in again.');
+  return uid;
 };
 
-const millis = (v: unknown) =>
-  typeof (v as { toMillis?: () => number })?.toMillis === 'function'
-    ? (v as { toMillis: () => number }).toMillis()
-    : 0;
-
-// Sorting is done client-side so staff queries need no composite indexes.
-export async function listBusinesses() {
-  const snap = await getDocs(query(collection(db, 'businessProfiles'), limit(500)));
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }) as BusinessProfile & { id: string })
-    .sort((a, b) => millis(b.updatedAt) - millis(a.updatedAt));
+export async function listBusinesses(): Promise<(BusinessProfile & { id: string })[]> {
+  requireSignedIn();
+  const data = await apiRequest<{ businesses: (BusinessProfile & { id: string })[] }>('/api/staff/businesses');
+  return sortNewestFirst(data.businesses ?? [], (item) => item.updatedAt);
 }
 
-export async function listAssessments() {
-  const snap = await getDocs(query(collection(db, 'assessments'), limit(500)));
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }) as AssessmentRecord)
-    .sort((a, b) => millis(b.submittedAt) - millis(a.submittedAt));
+export async function listAssessments(): Promise<AssessmentRecord[]> {
+  requireSignedIn();
+  const data = await apiRequest<{ assessments: AssessmentRecord[] }>('/api/staff/assessments');
+  return sortNewestFirst(data.assessments ?? [], (item) => item.submittedAt);
 }
 
-export async function listRecommendations() {
-  const snap = await getDocs(query(collection(db, 'technologyRecommendations'), limit(500)));
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }) as TechnologyRecommendation)
-    .sort((a, b) => millis(b.createdAt) - millis(a.createdAt));
+export async function listRecommendations(): Promise<TechnologyRecommendation[]> {
+  requireSignedIn();
+  const data = await apiRequest<{ recommendations: TechnologyRecommendation[] }>('/api/staff/recommendations');
+  return sortNewestFirst(data.recommendations ?? [], (item) => item.createdAt);
 }
 
 /** Human-in-the-loop review required by the proposal. */
-export async function reviewRecommendation(id: string, status: ReviewStatus, note: string) {
-  await updateDoc(doc(db, 'technologyRecommendations', id), {
-    reviewStatus: status,
-    reviewNote: note.trim(),
-    reviewedBy: uid(),
-    reviewedAt: serverTimestamp()
+export async function reviewRecommendation(id: string, status: ReviewStatus, note: string): Promise<void> {
+  requireSignedIn();
+  await apiRequest(`/api/staff/recommendations/${encodeURIComponent(id)}/review`, {
+    method: 'PATCH',
+    body: { reviewStatus: status, reviewNote: note.trim() }
   });
 }
 
-export async function listCases() {
-  const snap = await getDocs(query(collection(db, 'expertCases'), limit(500)));
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }) as ExpertCase)
-    .sort((a, b) => millis(b.updatedAt) - millis(a.updatedAt));
+export async function listCases(): Promise<ExpertCase[]> {
+  requireSignedIn();
+  const data = await apiRequest<{ cases: ExpertCase[] }>('/api/staff/cases');
+  return sortNewestFirst(data.cases ?? [], (item) => item.updatedAt);
 }
 
-export async function listUsersByRole(role?: UserRole) {
-  const base = collection(db, 'users');
-  const snap = await getDocs(role ? query(base, where('role', '==', role), limit(200)) : query(base, limit(500)));
-  return snap.docs.map((d) => d.data() as UserProfile);
+export async function listUsersByRole(role?: UserRole): Promise<UserProfile[]> {
+  requireSignedIn();
+  const query = role ? `?role=${encodeURIComponent(role)}` : '';
+  const data = await apiRequest<{ users: UserProfile[] }>(`/api/staff/users${query}`);
+  return data.users ?? [];
 }
 
 export async function createCase(input: {
@@ -71,18 +63,19 @@ export async function createCase(input: {
   title: string;
   description: string;
   category: string;
-}) {
-  await addDoc(collection(db, 'expertCases'), {
-    ...input,
-    status: 'pending',
-    notes: '',
-    createdBy: uid(),
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp()
+}): Promise<void> {
+  requireSignedIn();
+  await apiRequest('/api/staff/cases', {
+    method: 'POST',
+    body: input
   });
 }
 
-export async function updateUserAccess(target: string, role: UserRole, status: AccountStatus) {
-  if (target === uid()) throw new Error('You cannot change your own role or status.');
-  await updateDoc(doc(db, 'users', target), { role, status, updatedAt: serverTimestamp() });
+export async function updateUserAccess(target: string, role: UserRole, status: AccountStatus): Promise<void> {
+  const uid = requireSignedIn();
+  if (target === uid) throw new Error('You cannot change your own role or status.');
+  await apiRequest(`/api/staff/users/${encodeURIComponent(target)}`, {
+    method: 'PATCH',
+    body: { role, status }
+  });
 }

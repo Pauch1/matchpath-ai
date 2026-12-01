@@ -4,8 +4,16 @@ const PROVIDER_URL = 'https://api.deepseek.com/chat/completions';
 const TOPICS = new Set(['product', 'process', 'capacity', 'utilities', 'climate', 'resources', 'readiness', 'site']);
 const SENSITIVE = /(?:https?:\/\/|[\w.+-]+@[\w.-]+\.\w+|\b(?:password|passcode|one[ -]time code|otp|api[ -]key|account number|bank details|routing number|credit card|debit card|card number|tax identification|government[ -]issued|personal identification|home address|street address|exact (?:address|location)|phone number|mobile number|contact number|(?:personal|contact) e[ -]?mail|e[ -]?mail address|full name|names? of (?:workers|staff|employees|customers)|date of birth|birthdate|biometrics?|medical history|gps coordinates|social security|sss number|pag[ -]?ibig number|philhealth number|\d{10,})\b)/i;
 const REVIEW = /\b(?:approv(?:e|ed|al)|reject(?:ed|ion)?|eligib(?:le|ility)|certify|certification|endorse(?:ment)?|guarantee(?:d)?)\b/i;
-const PLAIN_TEXT = /^[^<>\x00-\x1f\x7f]+$/u;
 const IGNORED_WORDS = new Set(['a', 'an', 'the', 'you', 'your', 'is', 'are', 'do', 'does', 'what', 'which', 'how', 'with', 'to', 'for', 'of', 'in', 'at']);
+
+function isPlainText(value: string): boolean {
+  if (/[<>]/.test(value)) return false;
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return false;
+  }
+  return true;
+}
 
 type FollowUpInput = {
   industry: string;
@@ -31,7 +39,7 @@ const SYSTEM_PROMPT = [
 function text(value: unknown, limit: number): string | null {
   if (typeof value !== 'string' || value.length > limit) return null;
   const trimmed = value.trim().replace(/\s+/g, ' ');
-  return (trimmed && !PLAIN_TEXT.test(trimmed)) || SENSITIVE.test(trimmed) ? null : trimmed;
+  return (trimmed && !isPlainText(trimmed)) || SENSITIVE.test(trimmed) ? null : trimmed;
 }
 
 export function parseAssessmentFollowUpInput(raw: unknown): FollowUpInput | null {

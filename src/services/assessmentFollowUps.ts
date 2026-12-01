@@ -1,5 +1,6 @@
-import { auth } from '@/firebase';
 import type { AssessmentFollowUp } from './assessmentQuestionBank';
+
+import { auth } from '@/services/apiClient';
 
 export type AssessmentFollowUpContext = {
   industry: string;
@@ -13,7 +14,7 @@ export async function suggestAssessmentFollowUps(
   context: AssessmentFollowUpContext,
   signal: AbortSignal
 ): Promise<AssessmentFollowUp[]> {
-  const endpoint = import.meta.env.VITE_AI_API_URL || (import.meta.env.DEV ? '/api/assistant' : '');
+  const endpoint = import.meta.env.VITE_AI_API_URL || '/api/assistant';
   const account = auth.currentUser;
   if (!endpoint || !account) return [];
 

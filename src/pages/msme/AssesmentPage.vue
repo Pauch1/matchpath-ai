@@ -1,14 +1,14 @@
 <template>
   <ion-page>
-    <workspace-header title="Business assessment" back-href="/msme/dashboard" />
+    <workspace-header title="Business assessment" back-href="/msme/dashboard" :show-msme-nav="true" />
     <ion-content class="ion-padding">
-      <main class="assessment">
+      <div class="assessment">
         <header class="mp-intro">
           <h1>Business technology assessment</h1>
           <p>Tell us what you make or offer, how you work, and what you want to improve.</p>
         </header>
 
-        <workspace-skeleton v-if="loadingProfile" label="Loading business profile" :cards="1" />
+        <workspace-skeleton v-if="loadingProfile" label="Loading business profile" :cards="1" layout="stack" />
         <section v-else-if="!profile" class="mp-detail">
           <h2>{{ profileError ? 'Business profile unavailable' : 'Set up your business profile' }}</h2>
           <p v-if="profileError" role="alert">{{ profileError }}</p>
@@ -18,9 +18,24 @@
         </section>
 
         <template v-else>
+          <div v-if="draftRestored" role="status" class="draft-banner">
+            <span>Saved draft restored.</span>
+            <button type="button" class="draft-reset" @click="clearDraft">Start over</button>
+          </div>
+
           <ol class="steps" aria-label="Assessment progress">
             <li v-for="(label, index) in stepTitles" :key="label" :aria-current="stage === index ? 'step' : undefined">
-              <span aria-hidden="true">{{ index + 1 }}</span> {{ label }}
+              <button
+                v-if="index < maxVisitedStage && index !== stage"
+                type="button"
+                class="step-jump"
+                @click="moveTo(index)"
+              >
+                <span aria-hidden="true">{{ index + 1 }}</span> {{ label }}
+              </button>
+              <template v-else>
+                <span aria-hidden="true">{{ index + 1 }}</span> {{ label }}
+              </template>
             </li>
           </ol>
 
@@ -30,13 +45,33 @@
               <p class="context">{{ profile.businessName }} · {{ industry }}</p>
               <div class="fields">
                 <label>What is your main product or service?
-                  <input v-model.trim="base.product" required maxlength="120" placeholder="e.g. Dried mango packs">
+                  <input
+                    v-model.trim="base.product"
+                    required
+                    maxlength="120"
+                    placeholder="e.g. Dried mango packs"
+                    :aria-invalid="triedStage0 && !base.product ? 'true' : undefined"
+                  >
                 </label>
                 <label>How do you make or deliver it today?
-                  <textarea v-model.trim="base.process" required maxlength="240" rows="3" placeholder="e.g. We slice, dry and pack the fruit in small batches." />
+                  <textarea
+                    v-model.trim="base.process"
+                    required
+                    maxlength="240"
+                    rows="3"
+                    placeholder="e.g. We slice, dry and pack the fruit in small batches."
+                    :aria-invalid="triedStage0 && !base.process ? 'true' : undefined"
+                  />
                 </label>
                 <label>What is the biggest problem you want to solve?
-                  <textarea v-model.trim="base.bottleneck" required maxlength="220" rows="3" placeholder="e.g. Drying times vary when the weather changes." />
+                  <textarea
+                    v-model.trim="base.bottleneck"
+                    required
+                    maxlength="220"
+                    rows="3"
+                    placeholder="e.g. Drying times vary when the weather changes."
+                    :aria-invalid="triedStage0 && !base.bottleneck ? 'true' : undefined"
+                  />
                 </label>
                 <fieldset class="checks">
                   <legend>Which areas are affected?</legend>
@@ -99,13 +134,21 @@
                   <legend>Current digital practices</legend>
                   <div class="field-grid">
                     <label>Digital readiness
-                      <select v-model.number="readiness.digitalMaturity" required>
+                      <select
+                        v-model.number="readiness.digitalMaturity"
+                        required
+                        :aria-invalid="triedStage1 && !readiness.digitalMaturity ? 'true' : undefined"
+                      >
                         <option :value="0">Select a level</option>
                         <option v-for="(label, index) in maturityLevels" :key="label" :value="index + 1">{{ label }}</option>
                       </select>
                     </label>
                     <label v-for="field in digitalFields" :key="field.key">{{ field.label }}
-                      <select v-model="readiness[field.key]" required>
+                      <select
+                        v-model="readiness[field.key]"
+                        required
+                        :aria-invalid="triedStage1 && !readiness[field.key] ? 'true' : undefined"
+                      >
                         <option value="">Select an option</option>
                         <option v-for="option in field.options" :key="option.value" :value="option.value">{{ option.label }}</option>
                       </select>
@@ -113,8 +156,8 @@
                   </div>
                 </fieldset>
                 <div>
-                  <label class="condition-toggle"><input v-model="useDeepSeek" type="checkbox" aria-describedby="ai-question-note"> Use DeepSeek for additional questions</label>
-                  <p id="ai-question-note" class="context">DeepSeek can use your product, process, problem, and site conditions to suggest questions. Leave confidential details out of those fields.</p>
+                  <label class="condition-toggle"><input v-model="useDeepSeek" type="checkbox" aria-describedby="ai-question-note"> Use AI for tailored follow-up questions</label>
+                  <p id="ai-question-note" class="context">The AI helper uses only your product, process, problem, and site conditions to suggest questions. Leave confidential details out of those fields.</p>
                 </div>
               </div>
             </section>
@@ -131,7 +174,7 @@
                 </label>
               </div>
               <div v-if="useDeepSeek" class="follow-up-section">
-                <h3>DeepSeek follow-ups</h3>
+                <h3>Tailored AI follow-up questions</h3>
                 <p v-if="aiStatus === 'loading'" role="status">Looking for useful follow-up questions…</p>
                 <p v-else-if="!aiQuestions.length" role="status">You can continue with the questions above.</p>
                 <label v-for="item in aiQuestions" :key="item.id">
@@ -155,18 +198,20 @@
             </footer>
           </form>
         </template>
-      </main>
+      </div>
     </ion-content>
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { IonButton, IonContent, IonPage, onIonViewWillEnter, onIonViewWillLeave } from '@ionic/vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+
 import AssessmentFacts from '@/components/AssessmentFacts.vue';
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
+import { auth } from '@/services/apiClient';
 import { suggestAssessmentFollowUps } from '@/services/assessmentFollowUps';
 import { getAssessmentQuestions, type AssessmentFollowUp } from '@/services/assessmentQuestionBank';
 import { asError, getBusinessProfile, submitAssessment } from '@/services/workspaceService';
@@ -204,6 +249,10 @@ const loadingProfile = ref(true);
 const saving = ref(false);
 const error = ref('');
 const stage = ref(0);
+const maxVisitedStage = ref(0);
+const triedStage0 = ref(false);
+const triedStage1 = ref(false);
+const draftRestored = ref(false);
 const stageHeading = ref<HTMLHeadingElement | null>(null);
 const showSiteConditions = ref(false);
 const useDeepSeek = ref(true);
@@ -272,8 +321,58 @@ async function loadProfile() {
   }
 }
 
+function draftKey(): string | null {
+  const uid = auth.currentUser?.uid;
+  return uid ? `matchpath-assessment-draft:${uid}` : null;
+}
+
+function saveDraft(): void {
+  const key = draftKey();
+  if (!key || !profile.value || submitted) return;
+  try {
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({
+        stage: stage.value,
+        maxVisitedStage: maxVisitedStage.value,
+        showSiteConditions: showSiteConditions.value,
+        useDeepSeek: useDeepSeek.value,
+        base: { ...base },
+        readiness: { ...readiness },
+        followUpAnswers: { ...followUpAnswers }
+      })
+    );
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
+
+function restoreDraft(): void {
+  const key = draftKey();
+  if (!key) return;
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return;
+    const saved = JSON.parse(raw) as Record<string, any>;
+    if (saved.base) Object.assign(base, saved.base);
+    if (saved.readiness) Object.assign(readiness, saved.readiness);
+    if (saved.followUpAnswers) Object.assign(followUpAnswers, saved.followUpAnswers);
+    if (typeof saved.showSiteConditions === 'boolean') showSiteConditions.value = saved.showSiteConditions;
+    if (typeof saved.useDeepSeek === 'boolean') useDeepSeek.value = saved.useDeepSeek;
+    if (typeof saved.stage === 'number' && saved.stage >= 0 && saved.stage <= 3) stage.value = saved.stage;
+    if (typeof saved.maxVisitedStage === 'number') maxVisitedStage.value = Math.max(stage.value, saved.maxVisitedStage);
+    draftRestored.value = Boolean(base.product || base.process || base.bottleneck);
+  } catch {
+    // Ignore malformed draft payload.
+  }
+}
+
 function resetForm() {
   stage.value = 0;
+  maxVisitedStage.value = 0;
+  triedStage0.value = false;
+  triedStage1.value = false;
+  draftRestored.value = false;
   error.value = '';
   showSiteConditions.value = false;
   useDeepSeek.value = true;
@@ -292,12 +391,33 @@ function resetForm() {
   lastContext = '';
 }
 
+function clearDraft(): void {
+  const key = draftKey();
+  if (key) {
+    try {
+      sessionStorage.removeItem(key);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+  resetForm();
+}
+
+watch(
+  [stage, showSiteConditions, useDeepSeek, base, readiness, followUpAnswers],
+  () => {
+    saveDraft();
+  },
+  { deep: true }
+);
+
 onIonViewWillEnter(() => {
   if (submitted) {
-    resetForm();
+    clearDraft();
     submitted = false;
   }
   void loadProfile().then(() => {
+    if (profile.value && !base.product && !base.process && !base.bottleneck) restoreDraft();
     if (profile.value && stage.value === 2 && useDeepSeek.value) void loadFollowUps();
   });
 });
@@ -348,6 +468,7 @@ async function moveTo(next: number) {
   }
   error.value = '';
   stage.value = next;
+  maxVisitedStage.value = Math.max(maxVisitedStage.value, next);
   await nextTick();
   stageHeading.value?.focus();
   if (next !== 2) return;
@@ -363,11 +484,15 @@ async function moveTo(next: number) {
 
 async function advance() {
   if (saving.value || !profile.value) return;
-  if (stage.value === 0 && (!base.product || !base.process || !base.bottleneck || !readiness.productionChallenges.length)) {
-    error.value = 'Enter your product or service, current process, and main problem. Select at least one affected area.';
-    return;
+  if (stage.value === 0) {
+    triedStage0.value = true;
+    if (!base.product || !base.process || !base.bottleneck || !readiness.productionChallenges.length) {
+      error.value = 'Enter your product or service, current process, and main problem. Select at least one affected area.';
+      return;
+    }
   }
   if (stage.value === 1) {
+    triedStage1.value = true;
     const anyCapacity = base.capacityAmount !== '' || base.capacityUnit || base.capacityPeriod;
     if (anyCapacity && (!capacity.value || !Number.isFinite(capacity.value.amount) || capacity.value.amount < 0)) {
       error.value = 'Enter an amount, unit, and time period for capacity, or leave all three blank.';
@@ -395,6 +520,7 @@ async function advance() {
       profile.value.businessName, profile.value.industry
     );
     submitted = true;
+    clearDraft();
     await router.push('/msme/technology-matching');
   } catch (e) {
     error.value = asError(e);
@@ -419,7 +545,11 @@ h2 { margin: 0 0 6px; font-size: clamp(24px, 4vw, 34px); }
 .follow-up-section h3, .follow-up-section p { margin: 0; }
 .follow-up-section small { color: var(--mp-muted); font-weight: 400; }
 label { display: grid; gap: 6px; min-width: 0; font-size: 14px; font-weight: 650; }
+.draft-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--mp-border); border-radius: 10px; background: var(--mp-accent-soft); font-size: 14px; color: var(--mp-ink); }
+.draft-reset { background: transparent; border: 1px solid var(--mp-accent); color: var(--mp-accent); border-radius: 8px; padding: 6px 12px; min-height: 36px; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.step-jump { display: inline-flex; align-items: center; gap: 7px; border: 0; background: transparent; padding: 0; font: inherit; color: var(--mp-accent); cursor: pointer; text-align: left; }
 input:not([type="checkbox"]), select, textarea { font: inherit; font-size: 16px; font-weight: 400; min-height: 44px; width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--mp-border); border-radius: 8px; background: var(--mp-surface); color: var(--mp-ink); }
+:is(input:not([type="checkbox"]), select, textarea)[aria-invalid="true"] { border-color: #b42318; background: #fff8f8; }
 textarea { resize: vertical; }
 .checks, .readiness, .capacity { margin: 0; padding: 12px; border: 1px solid var(--mp-border); border-radius: 9px; }
 legend { padding: 0 6px; color: var(--mp-ink); font-weight: 650; }

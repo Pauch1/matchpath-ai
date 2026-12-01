@@ -1,43 +1,131 @@
 <template>
   <ion-page class="report-page">
-    <workspace-header title="Reports" :back-href="backHref"><template #actions><ion-button :disabled="loading" @click="load">Refresh</ion-button></template></workspace-header>
+    <workspace-header title="Reports" :back-href="backHref" :show-msme-nav="isMsme">
+      <template #actions><ion-button :disabled="loading" @click="load">Refresh</ion-button></template>
+    </workspace-header>
 
     <ion-content class="ion-padding">
       <div class="content">
-        <header class="mp-intro"><h1>{{ isStaff ? 'Program overview' : 'Assessment summary' }}</h1>
-        <p>{{ isStaff ? 'Aggregated totals across all MSMEs.' : 'Totals from your own records.' }}</p></header>
-        <p v-if="error" class="mp-feedback" role="alert">{{ error }}</p>
+        <header class="mp-intro">
+          <h1>{{ isStaff ? 'Program overview' : 'Assessment summary' }}</h1>
+          <p>{{ isStaff ? 'Aggregated totals across all MSMEs.' : 'Your business profile, assessment records, DOST review status, and printable case report.' }}</p>
+        </header>
+
+        <div v-if="error" class="mp-error-box">
+          <p class="mp-feedback" role="alert">{{ error }}</p>
+          <ion-button fill="outline" @click="load">Try again</ion-button>
+        </div>
+
         <workspace-skeleton v-if="loading && !summary" label="Loading report" />
+
         <template v-if="summary">
+          <ion-grid>
+            <ion-row>
+              <ion-col size="6" size-md="3" v-for="m in metrics" :key="m.label">
+                <ion-card>
+                  <ion-card-content>
+                    <p>{{ m.label }}</p>
+                    <strong class="report-value mp-metric">{{ m.value }}</strong>
+                  </ion-card-content>
+                </ion-card>
+              </ion-col>
+            </ion-row>
+          </ion-grid>
 
-        <ion-grid>
-          <ion-row>
-            <ion-col size="6" size-md="3" v-for="m in metrics" :key="m.label">
-              <ion-card><ion-card-content><p>{{ m.label }}</p><strong class="report-value mp-metric">{{ m.value }}</strong></ion-card-content></ion-card>
-            </ion-col>
-          </ion-row>
-        </ion-grid>
+          <ion-card>
+            <ion-card-header><ion-card-title>Assessment readiness</ion-card-title></ion-card-header>
+            <ion-card-content>
+              <strong class="report-value mp-metric">{{ summary.averageScore }}%</strong>
+              <p>Average readiness score of accessible assessment records.</p>
+            </ion-card-content>
+          </ion-card>
 
-        <ion-card>
-          <ion-card-header><ion-card-title>Assessment readiness</ion-card-title></ion-card-header>
-          <ion-card-content>
-            <strong class="report-value mp-metric">{{ summary.averageScore }}%</strong>
-            <p>Average readiness score of accessible assessment records.</p>
-          </ion-card-content>
-        </ion-card>
+          <ion-card v-if="isStaff && industryRows.length">
+            <ion-card-header><ion-card-title>MSMEs by industry</ion-card-title></ion-card-header>
+            <ion-card-content>
+              <div v-for="[name, n] in industryRows" :key="name" class="bar-row">
+                <span>{{ name }}</span>
+                <div class="bar"><div :style="{ width: (n / maxIndustry) * 100 + '%' }" /></div>
+                <b>{{ n }}</b>
+              </div>
+            </ion-card-content>
+          </ion-card>
 
-        <ion-card v-if="isStaff && industryRows.length">
-          <ion-card-header><ion-card-title>MSMEs by industry</ion-card-title></ion-card-header>
-          <ion-card-content>
-            <div v-for="[name, n] in industryRows" :key="name" class="bar-row">
-              <span>{{ name }}</span>
-              <div class="bar"><div :style="{ width: (n / maxIndustry) * 100 + '%' }" /></div>
-              <b>{{ n }}</b>
-            </div>
-          </ion-card-content>
-        </ion-card>
+          <template v-if="!isStaff">
+            <ion-card v-if="msmeProfile">
+              <ion-card-header>
+                <ion-card-title>Business profile</ion-card-title>
+                <ion-card-subtitle>{{ msmeProfile.businessName }} · {{ msmeProfile.industry || 'Unspecified sector' }}</ion-card-subtitle>
+              </ion-card-header>
+              <ion-card-content>
+                <dl class="report-dl">
+                  <div><dt>Owner / contact</dt><dd>{{ msmeProfile.ownerName }}</dd></div>
+                  <div v-if="msmeProfile.address"><dt>Location</dt><dd>{{ msmeProfile.address }}</dd></div>
+                  <div v-if="msmeProfile.employeeCount"><dt>Employees</dt><dd>{{ msmeProfile.employeeCount }}</dd></div>
+                  <div v-if="msmeProfile.annualRevenueRange"><dt>Annual revenue</dt><dd>{{ msmeProfile.annualRevenueRange }}</dd></div>
+                </dl>
+              </ion-card-content>
+            </ion-card>
 
-        <div class="report-actions"><ion-button @click="printReport">Print report</ion-button><ion-button fill="outline" @click="exportCsv">Export CSV</ion-button></div>
+            <ion-card v-if="latestAssessment?.answers.guided">
+              <ion-card-header>
+                <ion-card-title>Latest guided assessment</ion-card-title>
+                <ion-card-subtitle>Readiness score: {{ latestAssessment.overallScore }}%</ion-card-subtitle>
+              </ion-card-header>
+              <ion-card-content>
+                <assessment-facts
+                  :assessment="latestAssessment.answers.guided"
+                  :budget-label="budgetLabels[latestAssessment.answers.budgetRange]"
+                />
+              </ion-card-content>
+            </ion-card>
+
+            <ion-card v-if="latestRecommendations.length">
+              <ion-card-header>
+                <ion-card-title>Technology shortlist and DOST review</ion-card-title>
+                <ion-card-subtitle>
+                  <template v-if="pathwayTotalWeeks">{{ pathwayTotalWeeks }}-week indicative pathway · </template>
+                  Ranked from your latest assessment
+                </ion-card-subtitle>
+              </ion-card-header>
+              <ion-card-content>
+                <ol class="rec-report-list">
+                  <li v-for="r in latestRecommendations" :key="r.id || r.techId">
+                    <div class="rec-report-head">
+                      <strong>{{ r.title }}</strong>
+                      <span class="mp-pill" :class="r.reviewStatus === 'approved' ? 'ok' : r.reviewStatus === 'rejected' ? 'danger' : 'warn'">
+                        {{ r.reviewStatus === 'approved' ? 'Approved by DOST' : r.reviewStatus === 'rejected' ? 'Not recommended' : 'Pending DOST review' }}
+                      </span>
+                    </div>
+                    <p class="rec-meta">{{ r.category }} · Fit {{ r.fitScore }}/100 · {{ r.estimatedCost }}</p>
+                    <p v-if="r.feasibility?.warnings?.length" class="rec-warn">Verify: {{ r.feasibility.warnings.join(' ') }}</p>
+                    <p v-if="r.reviewNote" class="rec-note"><b>DOST note:</b> {{ r.reviewNote }}</p>
+                  </li>
+                </ol>
+              </ion-card-content>
+            </ion-card>
+
+            <ion-card v-if="msmeCases.length">
+              <ion-card-header><ion-card-title>Expert referrals</ion-card-title></ion-card-header>
+              <ion-card-content>
+                <ul class="rec-report-list">
+                  <li v-for="c in msmeCases" :key="c.id || c.title">
+                    <div class="rec-report-head">
+                      <strong>{{ c.title }}</strong>
+                      <span class="mp-pill">{{ c.status }}</span>
+                    </div>
+                    <p class="rec-meta">{{ c.category }}</p>
+                    <p v-if="c.notes" class="rec-note">{{ c.notes }}</p>
+                  </li>
+                </ul>
+              </ion-card-content>
+            </ion-card>
+          </template>
+
+          <div class="report-actions">
+            <ion-button @click="printReport">Print report</ion-button>
+            <ion-button fill="outline" @click="exportCsv">Export CSV</ion-button>
+          </div>
         </template>
       </div>
     </ion-content>
@@ -45,23 +133,55 @@
 </template>
 
 <script setup lang="ts">
-import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
-import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
-import { computed, onMounted, ref } from 'vue';
 import {
-  IonPage, IonButton, IonContent,
-  IonGrid, IonRow, IonCol, IonCard, IonCardContent, IonCardHeader, IonCardTitle
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardSubtitle,
+  IonCardTitle,
+  IonCol,
+  IonContent,
+  IonGrid,
+  IonPage,
+  IonRow,
+  onIonViewWillEnter
 } from '@ionic/vue';
+import { computed, ref } from 'vue';
+
+import AssessmentFacts from '@/components/AssessmentFacts.vue';
+import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
 import { getCurrentProfile } from '@/services/authService';
-import { asError, getReportSummary } from '@/services/workspaceService';
+import { buildPathway } from '@/services/matchingEngine';
+import {
+  asError,
+  getBusinessProfile,
+  getMyAssessments,
+  getMyCases,
+  getMyRecommendations,
+  getReportSummary
+} from '@/services/workspaceService';
 import { DASHBOARD_ROUTES } from '@/types/auth';
+import type { AssessmentRecord, BusinessProfile, ExpertCase, TechnologyRecommendation } from '@/types/workspace';
 
 type Summary = Awaited<ReturnType<typeof getReportSummary>>;
 const summary = ref<Summary | null>(null);
+const msmeProfile = ref<BusinessProfile | null>(null);
+const msmeAssessments = ref<AssessmentRecord[]>([]);
+const msmeRecommendations = ref<TechnologyRecommendation[]>([]);
+const msmeCases = ref<ExpertCase[]>([]);
 const error = ref('');
 const loading = ref(true);
 const isStaff = ref(false);
+const isMsme = ref(false);
 const backHref = ref('/home');
+
+const budgetLabels: Record<string, string> = {
+  low: 'Below ₱10,000',
+  medium: '₱10,000–₱50,000',
+  high: 'Above ₱50,000'
+};
 
 const metrics = computed(() => [
   { label: 'Business profiles', value: summary.value?.businessCount ?? '—' },
@@ -79,16 +199,44 @@ const metrics = computed(() => [
 
 const industryRows = computed(() => Object.entries(summary.value?.industries ?? {}).sort((a, b) => b[1] - a[1]));
 const maxIndustry = computed(() => Math.max(1, ...industryRows.value.map(([, n]) => n)));
+const latestAssessment = computed(() => msmeAssessments.value[0] ?? null);
+const latestRecommendations = computed(() => {
+  const id = latestAssessment.value?.id;
+  const list = id ? msmeRecommendations.value.filter((r) => r.assessmentId === id) : msmeRecommendations.value;
+  return [...list].sort((a, b) => (b.fitScore ?? 0) - (a.fitScore ?? 0));
+});
+const pathwayTotalWeeks = computed(() => {
+  const steps = buildPathway(
+    latestRecommendations.value
+      .filter((r) => r.phase && r.weeks)
+      .map((r) => ({ ...r, reviewStatus: r.reviewStatus ?? 'pending' }))
+  );
+  return steps.at(-1)?.endWeek ?? 0;
+});
 
-async function load() {
-  loading.value = true;
+async function load(): Promise<void> {
+  if (!summary.value) loading.value = true;
   error.value = '';
   try {
     const profile = await getCurrentProfile();
     if (!profile) throw new Error('Please sign in again.');
     isStaff.value = profile.role === 'admin' || profile.role === 'dost';
+    isMsme.value = profile.role === 'msme';
     backHref.value = DASHBOARD_ROUTES[profile.role];
     summary.value = await getReportSummary(isStaff.value);
+
+    if (!isStaff.value) {
+      const [bpRes, aRes, rRes, cRes] = await Promise.allSettled([
+        getBusinessProfile(),
+        getMyAssessments(),
+        getMyRecommendations(),
+        getMyCases()
+      ]);
+      if (bpRes.status === 'fulfilled') msmeProfile.value = bpRes.value;
+      if (aRes.status === 'fulfilled') msmeAssessments.value = aRes.value;
+      if (rRes.status === 'fulfilled') msmeRecommendations.value = rRes.value;
+      if (cRes.status === 'fulfilled') msmeCases.value = cRes.value;
+    }
   } catch (e) {
     error.value = asError(e);
   } finally {
@@ -96,9 +244,11 @@ async function load() {
   }
 }
 
-function printReport() { window.print(); }
+function printReport(): void {
+  window.print();
+}
 
-function exportCsv() {
+function exportCsv(): void {
   if (!summary.value) return;
   const s = summary.value;
   const rows: (string | number)[][] = [
@@ -122,22 +272,34 @@ function exportCsv() {
   URL.revokeObjectURL(url);
 }
 
-onMounted(load);
+onIonViewWillEnter(load);
 </script>
 
 <style scoped>
 .content { max-width: 1100px; margin: 20px auto; }
 .content > p, ion-card p { color: var(--ion-color-medium); }
-h2 { font-size: 30px; margin: 4px 0 0; }
 .bar-row { display: grid; grid-template-columns: 160px 1fr 32px; gap: 10px; align-items: center; margin: 8px 0; }
 .bar { background: #edf1f5; border-radius: 6px; height: 10px; }
 .bar > div { background: var(--mp-accent); height: 100%; border-radius: 6px; }
 .report-value { display: block; font: 650 clamp(23px, 4vw, 34px)/1.2 var(--mp-heading); color: var(--mp-ink); margin-top: 6px; }
-.report-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.report-dl { margin: 0; display: grid; gap: 8px; }
+.report-dl > div { display: grid; grid-template-columns: minmax(120px, 0.45fr) minmax(0, 1fr); gap: 10px; padding: 6px 0; border-top: 1px solid var(--mp-border); }
+.report-dl dt { font-weight: 650; color: var(--mp-ink); }
+.report-dl dd { margin: 0; color: var(--mp-muted); }
+.rec-report-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.rec-report-list li { padding-top: 10px; border-top: 1px solid var(--mp-border); }
+.rec-report-list li:first-child { border-top: 0; padding-top: 0; }
+.rec-report-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.rec-meta { margin: 4px 0; font-size: 13px; color: var(--mp-muted); }
+.rec-warn { margin: 4px 0; font-size: 13px; color: #8a4b00; }
+.rec-note { margin: 4px 0; font-size: 13px; color: var(--mp-ink); }
 .content ion-col { min-width: 0; }
 .content ion-col ion-card { height: calc(100% - 12px); margin: 6px; }
 .content ion-col ion-card-content { padding: 12px; }
-@media (max-width: 430px) { .bar-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 25px; } }
+@media (max-width: 430px) {
+  .bar-row, .report-dl > div { grid-template-columns: minmax(0, 1fr); }
+}
 @media print {
   .report-page .workspace-header, .report-actions { display: none !important; }
   .report-page, .report-page ion-content { position: static !important; display: block; width: auto; height: auto; overflow: visible; }

@@ -25,7 +25,7 @@ import SortHeader from './SortHeader.vue';
 import { useRecordSort } from './recordSort';
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
-import { auth } from '@/firebase';
+import { auth } from '@/services/apiClient';
 import { listUsersByRole, updateUserAccess } from '@/services/staffService';
 import { asError } from '@/services/workspaceService';
 import type { AccountStatus, UserProfile, UserRole } from '@/types/auth';

@@ -46,7 +46,7 @@
 
             <button class="nav-item logout" @click="handleLogout">
               <ion-icon :icon="logOutOutline" />
-              <span>Sign Out</span>
+              <span>Sign out</span>
             </button>
 
             <div class="sidebar-footer">
@@ -296,7 +296,6 @@ import {
   clipboardOutline,
   hardwareChipOutline,
   documentTextOutline,
-  settingsOutline,
   personOutline,
   logOutOutline,
   menuOutline,
@@ -309,7 +308,7 @@ import {
   libraryOutline
 } from 'ionicons/icons';
 
-import { auth } from '@/firebase';
+import { auth } from '@/services/apiClient';
 import { getUserProfile, logoutUser } from '@/services/authService';
 import { getReportSummary } from '@/services/workspaceService';
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
@@ -544,22 +543,22 @@ onMounted(async () => {
 }
 
 .profile-info strong {
-  font-size: 11px;
+  font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .profile-info span {
-  color: #a9bed1;
-  font-size: 10px;
+  color: #c1d2e3;
+  font-size: 12px;
 }
 
 .nav-label {
-  color: #8da7bd;
-  font-size: 9px;
+  color: #a9bfd4;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 1.4px;
+  letter-spacing: 1.2px;
   margin: 25px 10px 12px;
 }
 
@@ -622,8 +621,8 @@ onMounted(async () => {
 }
 
 .sidebar-footer {
-  font-size: 9px;
-  color: #8199ad;
+  font-size: 12px;
+  color: #a9bfd4;
   padding: 20px 8px 0;
 }
 
@@ -714,8 +713,8 @@ onMounted(async () => {
 
 .section-eyebrow {
   color: var(--mp-accent);
-  font-size: 9px;
-  letter-spacing: 1.4px;
+  font-size: 12px;
+  letter-spacing: 1.2px;
   font-weight: 800;
   margin-bottom: 10px;
 }
@@ -728,8 +727,8 @@ onMounted(async () => {
 }
 
 .welcome-section p {
-  color: #8292a3;
-  font-size: 12px;
+  color: var(--mp-muted);
+  font-size: 14px;
   margin: 0;
 }
 
@@ -737,7 +736,7 @@ onMounted(async () => {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 17px;
 }
 
@@ -758,7 +757,7 @@ onMounted(async () => {
 
 .stat-top > span {
   color: var(--mp-muted);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -801,8 +800,8 @@ onMounted(async () => {
 }
 
 .stat-card p {
-  color: #9aa9b8;
-  font-size: 10px;
+  color: var(--mp-muted);
+  font-size: 13px;
   margin: 0;
 }
 
@@ -831,15 +830,15 @@ onMounted(async () => {
 .card-heading h3,
 .section-heading h3 {
   color: var(--mp-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
   margin: 0 0 6px;
 }
 
 .card-heading p,
 .section-heading p {
-  color: #95a3b1;
-  font-size: 10px;
+  color: var(--mp-muted);
+  font-size: 13px;
   margin: 0;
 }
 
@@ -916,13 +915,13 @@ onMounted(async () => {
 }
 
 .quick-card strong {
-  font-size: 11px;
+  font-size: 14px;
   color: #243b53;
 }
 
 .quick-card > span {
-  color: #95a3b1;
-  font-size: 10px;
+  color: var(--mp-muted);
+  font-size: 13px;
 }
 
 /* Placeholder */

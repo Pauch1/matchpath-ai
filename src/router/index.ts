@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from '@ionic/vue-router';
 import type { RouteRecordRaw } from 'vue-router';
 
-import { auth } from '@/firebase';
+import { auth } from '@/services/apiClient';
 import { getUserProfile, logoutUser } from '@/services/authService';
 import { DASHBOARD_ROUTES } from '@/types/auth';
 import type { UserRole } from '@/types/auth';
@@ -12,7 +12,7 @@ const STAFF: UserRole[] = ['admin', 'dost'];
 const guarded = (path: string, component: () => Promise<unknown>, roles: UserRole[]) =>
   ({ path, component, meta: { requiresAuth: true, roles } }) as RouteRecordRaw;
 
-const routes: Array<RouteRecordRaw> = [
+const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/home' },
   { path: '/home', component: () => import('@/pages/LandingPage.vue') },
   { path: '/login', component: () => import('@/pages/auth/LoginPage.vue') },

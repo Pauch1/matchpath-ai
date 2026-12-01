@@ -1,44 +1,62 @@
-import {
-  addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query,
-  serverTimestamp, setDoc, updateDoc, where, writeBatch
-} from 'firebase/firestore';
-import { auth, db } from '@/firebase';
-import { matchTechnologies, overallReadiness } from '@/services/matchingEngine';
+import { apiRequest, auth } from '@/services/apiClient';
 import type {
-  AssessmentAnswers, AssessmentRecord, BusinessProfile,
-  ExpertCase, TechnologyRecommendation
+  AssessmentAnswers,
+  AssessmentRecord,
+  BusinessProfile,
+  ExpertCase,
+  TechnologyRecommendation
 } from '@/types/workspace';
 
-const currentUid = () => {
-  const uid = auth.currentUser?.uid;
-  if (!uid) throw new Error('Your session has expired. Please sign in again.');
-  return uid;
+export type ReportSummary = {
+  businessCount: number;
+  assessmentCount: number;
+  recommendationCount: number;
+  caseCount: number;
+  averageScore: number;
+  pendingReviews: number;
+  approvedReviews: number;
+  openCases: number;
+  industries: Record<string, number>;
 };
 
-export const asError = (error: unknown) =>
+const requireSignedIn = () => {
+  if (!auth.currentUser?.uid) throw new Error('Your session has expired. Please sign in again.');
+};
+
+export const toMillis = (value: unknown): number => {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  if (value && typeof value === 'object' && 'toMillis' in value && typeof value.toMillis === 'function') {
+    return Number(value.toMillis()) || 0;
+  }
+  return 0;
+};
+
+export function sortNewestFirst<T>(items: readonly T[], timestamp: (item: T) => unknown): T[] {
+  return [...items].sort((a, b) => toMillis(timestamp(b)) - toMillis(timestamp(a)));
+}
+
+export const asError = (error: unknown): string =>
   error instanceof Error ? error.message : 'Something went wrong. Please try again.';
 
-export async function getBusinessProfile(uid = currentUid()): Promise<BusinessProfile | null> {
-  const snap = await getDoc(doc(db, 'businessProfiles', uid));
-  return snap.exists() ? (snap.data() as BusinessProfile) : null;
+export async function getBusinessProfile(_uid?: string): Promise<BusinessProfile | null> {
+  requireSignedIn();
+  const data = await apiRequest<{ profile: BusinessProfile | null }>('/api/business-profile');
+  return data.profile ?? null;
 }
 
 export async function saveBusinessProfile(
   input: Omit<BusinessProfile, 'ownerUid' | 'createdAt' | 'updatedAt'>
 ): Promise<void> {
-  const uid = currentUid();
-  const ref = doc(db, 'businessProfiles', uid);
-  const old = await getDoc(ref);
-  await setDoc(
-    ref,
-    {
-      ...input,
-      ownerUid: uid,
-      createdAt: old.exists() ? old.data().createdAt : serverTimestamp(),
-      updatedAt: serverTimestamp()
-    },
-    { merge: true }
-  );
+  requireSignedIn();
+  await apiRequest('/api/business-profile', {
+    method: 'PUT',
+    body: input
+  });
 }
 
 export async function submitAssessment(
@@ -46,29 +64,19 @@ export async function submitAssessment(
   businessName: string,
   industry = ''
 ): Promise<string> {
-  const uid = currentUid();
-  const record: Omit<AssessmentRecord, 'id'> = {
-    ownerUid: uid,
-    businessName,
-    industry,
-    answers,
-    overallScore: overallReadiness(answers),
-    submittedAt: serverTimestamp()
-  };
-  const result = await addDoc(collection(db, 'assessments'), record);
-  return result.id;
+  requireSignedIn();
+  const data = await apiRequest<{ assessment: AssessmentRecord }>('/api/assessments', {
+    method: 'POST',
+    body: { answers, businessName, industry }
+  });
+  if (!data.assessment?.id) throw new Error('Unable to save assessment.');
+  return data.assessment.id;
 }
 
 export async function getMyAssessments(): Promise<AssessmentRecord[]> {
-  const uid = currentUid();
-  const q = query(
-    collection(db, 'assessments'),
-    where('ownerUid', '==', uid),
-    orderBy('submittedAt', 'desc'),
-    limit(50)
-  );
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as AssessmentRecord);
+  requireSignedIn();
+  const data = await apiRequest<{ assessments: AssessmentRecord[] }>('/api/assessments');
+  return sortNewestFirst(data.assessments ?? [], (item) => item.submittedAt);
 }
 
 /**
@@ -81,49 +89,33 @@ export async function generateTechnologyMatches(
   answers: AssessmentAnswers,
   industry = ''
 ): Promise<TechnologyRecommendation[]> {
-  const uid = currentUid();
-  const col = collection(db, 'technologyRecommendations');
-
-  const existing = await getDocs(
-    query(col, where('ownerUid', '==', uid), where('assessmentId', '==', assessmentId))
+  requireSignedIn();
+  const data = await apiRequest<{ recommendations: TechnologyRecommendation[] }>(
+    '/api/recommendations/generate',
+    {
+      method: 'POST',
+      body: { assessmentId, answers, industry }
+    }
   );
-
-  const batch = writeBatch(db);
-  existing.docs.forEach((d) => batch.delete(d.ref));
-
-  const created: TechnologyRecommendation[] = [];
-  for (const match of matchTechnologies(answers, industry)) {
-    const ref = doc(col);
-    const data = { ...match, ownerUid: uid, assessmentId, reviewStatus: 'pending' as const };
-    batch.set(ref, { ...data, createdAt: serverTimestamp() });
-    created.push({ id: ref.id, ...data, createdAt: new Date() });
-  }
-  await batch.commit();
-  return created;
+  return data.recommendations ?? [];
 }
 
 export async function getMyRecommendations(): Promise<TechnologyRecommendation[]> {
-  const uid = currentUid();
-  const q = query(
-    collection(db, 'technologyRecommendations'),
-    where('ownerUid', '==', uid),
-    orderBy('createdAt', 'desc'),
-    limit(100)
-  );
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as TechnologyRecommendation);
+  requireSignedIn();
+  const data = await apiRequest<{ recommendations: TechnologyRecommendation[] }>('/api/recommendations');
+  return sortNewestFirst(data.recommendations ?? [], (item) => item.createdAt);
 }
 
 export async function getExpertCases(): Promise<ExpertCase[]> {
-  const uid = currentUid();
-  const q = query(
-    collection(db, 'expertCases'),
-    where('expertUid', '==', uid),
-    orderBy('updatedAt', 'desc'),
-    limit(100)
-  );
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ExpertCase);
+  requireSignedIn();
+  const data = await apiRequest<{ cases: ExpertCase[] }>('/api/cases/expert');
+  return sortNewestFirst(data.cases ?? [], (item) => item.updatedAt);
+}
+
+export async function getMyCases(): Promise<ExpertCase[]> {
+  requireSignedIn();
+  const data = await apiRequest<{ cases: ExpertCase[] }>('/api/cases/mine');
+  return sortNewestFirst(data.cases ?? [], (item) => item.updatedAt);
 }
 
 export async function updateExpertCase(
@@ -131,46 +123,15 @@ export async function updateExpertCase(
   status: ExpertCase['status'],
   notes: string
 ): Promise<void> {
-  const uid = currentUid();
-  await updateDoc(doc(db, 'expertCases', caseId), {
-    status,
-    notes,
-    updatedAt: serverTimestamp(),
-    lastUpdatedBy: uid
+  requireSignedIn();
+  await apiRequest(`/api/cases/${encodeURIComponent(caseId)}`, {
+    method: 'PATCH',
+    body: { status, notes }
   });
 }
 
-export async function getReportSummary(isStaff: boolean) {
-  const uid = currentUid();
-  const ownerFilter = isStaff ? [] : [where('ownerUid', '==', uid)];
-  const [businesses, assessments, recommendations, cases] = await Promise.all([
-    getDocs(query(collection(db, 'businessProfiles'), ...ownerFilter, limit(500))),
-    getDocs(query(collection(db, 'assessments'), ...ownerFilter, limit(500))),
-    getDocs(query(collection(db, 'technologyRecommendations'), ...ownerFilter, limit(500))),
-    isStaff ? getDocs(query(collection(db, 'expertCases'), limit(500))) : Promise.resolve(null)
-  ]);
-
-  const scores = assessments.docs.map((d) => Number(d.data().overallScore || 0));
-  const averageScore = scores.length
-    ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
-    : 0;
-
-  const recs = recommendations.docs.map((d) => d.data());
-  const industries: Record<string, number> = {};
-  businesses.docs.forEach((d) => {
-    const key = d.data().industry || 'Unspecified';
-    industries[key] = (industries[key] || 0) + 1;
-  });
-
-  return {
-    businessCount: businesses.size,
-    assessmentCount: assessments.size,
-    recommendationCount: recommendations.size,
-    caseCount: cases?.size ?? 0,
-    averageScore,
-    pendingReviews: recs.filter((r) => (r.reviewStatus ?? 'pending') === 'pending').length,
-    approvedReviews: recs.filter((r) => r.reviewStatus === 'approved').length,
-    openCases: cases ? cases.docs.filter((d) => d.data().status !== 'resolved').length : 0,
-    industries
-  };
+export async function getReportSummary(_isStaff: boolean): Promise<ReportSummary> {
+  requireSignedIn();
+  const data = await apiRequest<{ summary: ReportSummary }>('/api/reports/summary');
+  return data.summary;
 }

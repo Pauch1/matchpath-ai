@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+
 import { useWorkspaceFixture } from './workspaceFixture';
 
 async function expectNoPageOverflow(page: Page) {

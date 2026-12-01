@@ -9,5 +9,12 @@
     "moduleResolution": "Bundler",
     "allowSyntheticDefaultImports": true
   },
-  "include": ["vite.config.ts", "server/**/*.ts", "src/services/assistantReferences.ts", "src/types/workspace.ts"]
+  "include": [
+    "vite.config.ts",
+    "server/**/*.ts",
+    "src/services/assistantReferences.ts",
+    "src/services/matchingEngine.ts",
+    "src/types/auth.ts",
+    "src/types/workspace.ts"
+  ]
 }

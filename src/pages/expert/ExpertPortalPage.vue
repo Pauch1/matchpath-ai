@@ -2,7 +2,7 @@
   <ion-page>
     <workspace-header title="Expert workspace"><template #actions><sign-out-button /></template></workspace-header>
     <ion-content class="ion-padding">
-      <main class="content">
+      <div class="content">
         <header class="mp-intro"><h1>My assigned cases</h1><p>Review MSME referrals and record your progress.</p></header>
         <div class="expert-tools">
           <ion-button fill="outline" @click="load" :disabled="loading">Refresh cases</ion-button>
@@ -10,7 +10,11 @@
           <ion-button fill="clear" router-link="/directory">Directory</ion-button>
         </div>
 
-        <p v-if="error" class="mp-feedback" role="alert">{{ error }}</p>
+        <div v-if="error" class="mp-error-box">
+          <p class="mp-feedback" role="alert">{{ error }}</p>
+          <ion-button fill="outline" @click="load">Try again</ion-button>
+        </div>
+        <p v-if="savedMsg" class="mp-banner-ok" role="status">{{ savedMsg }}</p>
         <workspace-skeleton v-if="loading && !cases.length" label="Loading assigned cases" :cards="2" />
         <div v-else-if="!error && !cases.length" class="mp-detail">No cases are currently assigned to your account.</div>
         <article v-for="item in editableCases" :key="item.id" class="mp-detail case">
@@ -33,7 +37,7 @@
             </div>
           </div>
         </article>
-      </main>
+      </div>
     </ion-content>
   </ion-page>
 </template>
@@ -53,14 +57,21 @@ const edits = reactive<Record<string, { status: ExpertCase['status']; notes: str
 const loading = ref(false);
 const savingId = ref('');
 const error = ref('');
+const savedMsg = ref('');
 const editableCases = computed(() => cases.value.filter((item) => item.id && edits[item.id]));
 
 const dateFormat = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' });
 
 function formatDate(value: unknown) {
-  const date = value && typeof value === 'object' && 'toDate' in value && typeof value.toDate === 'function'
-    ? value.toDate()
-    : value instanceof Date ? value : null;
+  let date: Date | null = null;
+  if (value && typeof value === 'object' && 'toDate' in value && typeof value.toDate === 'function') {
+    date = value.toDate();
+  } else if (value instanceof Date) {
+    date = value;
+  } else if (typeof value === 'string' || typeof value === 'number') {
+    const parsed = new Date(value);
+    if (Number.isFinite(parsed.getTime())) date = parsed;
+  }
   return date instanceof Date && Number.isFinite(date.getTime()) ? dateFormat.format(date) : '—';
 }
 
@@ -84,9 +95,11 @@ async function save(id: string) {
   if (savingId.value || loading.value) return;
   savingId.value = id;
   error.value = '';
+  savedMsg.value = '';
   try {
     await updateExpertCase(id, edits[id].status, edits[id].notes);
     await load();
+    savedMsg.value = 'Case update saved.';
   } catch (e) {
     error.value = asError(e);
   } finally {

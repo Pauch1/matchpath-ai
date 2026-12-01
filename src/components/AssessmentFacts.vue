@@ -33,7 +33,7 @@
       <dd>{{ budget }}</dd>
     </div>
     <div v-for="item in assessment.followUps" :key="item.id">
-      <dt>{{ item.question }}<small>{{ item.origin === 'deepseek' ? 'DeepSeek follow-up' : 'Guided follow-up' }}</small></dt>
+      <dt>{{ item.question }}<small>{{ item.origin === 'deepseek' ? 'AI follow-up' : 'Guided follow-up' }}</small></dt>
       <dd>{{ item.answer }}</dd>
     </div>
   </dl>

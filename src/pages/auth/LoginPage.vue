@@ -113,7 +113,7 @@ async function forgotPassword() {
   } catch {
     /* Deliberately ignored so the message cannot reveal which emails exist. */
   }
-  infoMessage.value = 'If that email is registered, a password reset link has been sent.';
+  infoMessage.value = 'If an account matches this email, contact your local administrator to reset the password.';
 }
 </script>
 

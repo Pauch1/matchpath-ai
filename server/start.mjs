@@ -1,29 +1,68 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
+import path from 'node:path';
 import { loadEnvFile } from 'node:process';
-import { mountAssistant } from './assistant.ts';
+
+import { createLocalApiMiddleware } from './localApi.ts';
 
 for (const file of ['.env.local', '.env']) {
   if (existsSync(file)) loadEnvFile(file);
 }
 
-const { FIREBASE_PROJECT_ID, VITE_FIREBASE_PROJECT_ID, DEEPSEEK_API_KEY, DEEPSEEK_MODEL } = process.env;
-const projectId = FIREBASE_PROJECT_ID || VITE_FIREBASE_PROJECT_ID;
-if (!projectId || !DEEPSEEK_API_KEY) {
-  console.error('Configure the Firebase project and the server-only DeepSeek credential.');
-  process.exit(1);
-}
+const MIME_TYPES = new Map([
+  ['.html', 'text/html; charset=utf-8'],
+  ['.js', 'application/javascript; charset=utf-8'],
+  ['.mjs', 'application/javascript; charset=utf-8'],
+  ['.css', 'text/css; charset=utf-8'],
+  ['.json', 'application/json; charset=utf-8'],
+  ['.svg', 'image/svg+xml'],
+  ['.png', 'image/png'],
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+  ['.webp', 'image/webp'],
+  ['.woff2', 'font/woff2'],
+  ['.ico', 'image/x-icon']
+]);
 
-const assistant = mountAssistant({
-  projectId,
+const { DEEPSEEK_API_KEY, DEEPSEEK_MODEL } = process.env;
+const localApi = createLocalApiMiddleware({
   apiKey: DEEPSEEK_API_KEY,
   model: DEEPSEEK_MODEL || 'deepseek-flash'
 });
+
+const distDir = path.resolve(process.cwd(), 'dist');
+const distIndex = path.join(distDir, 'index.html');
+const hasDist = existsSync(distIndex);
+
 const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 8787);
+
 createServer((req, res) => {
-  void assistant(req, res, () => {
-    res.writeHead(404);
-    res.end();
+  void localApi(req, res, () => {
+    if (!hasDist || (req.method !== 'GET' && req.method !== 'HEAD')) {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Not found' }));
+      return;
+    }
+
+    const reqPath = (req.url || '/').split('?')[0];
+    const normalized = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
+    const candidate = path.resolve(distDir, normalized);
+    const insideDist = candidate === distDir || candidate.startsWith(distDir + path.sep);
+
+    let filePath = distIndex;
+    if (insideDist && existsSync(candidate) && statSync(candidate).isFile()) {
+      filePath = candidate;
+    }
+
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME_TYPES.get(ext) || 'application/octet-stream' });
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    res.end(readFileSync(filePath));
   });
-}).listen(port, host, () => console.log('Assistant endpoint listening on port ' + port));
+}).listen(port, host, () => {
+  console.log(`MatchPath AI local server listening on http://${host}:${port}`);
+});
