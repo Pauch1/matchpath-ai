@@ -371,6 +371,10 @@ const questionsByChallengeTl: { challenge: string; followUp: AssessmentFollowUp 
 ];
 
 const questionsByAssistanceEn: Record<string, AssessmentFollowUp[]> = {
+  'digital-tools': [
+    { id: 'assist-digital-focus', question: 'Which task needs digital support: online selling, inventory, payments, or business records?', reason: 'Identifies the tool or service most useful to your business.' },
+    { id: 'assist-digital-current', question: 'What tool do you use for that task today, and what would you like to do more easily?', reason: 'Helps assess whether you need a new tool or help with your current setup.' },
+  ],
   'lab-testing': [
     {
       id: 'assist-lab-tests',
@@ -434,6 +438,10 @@ const questionsByAssistanceEn: Record<string, AssessmentFollowUp[]> = {
 };
 
 const questionsByAssistanceTl: Record<string, AssessmentFollowUp[]> = {
+  'digital-tools': [
+    { id: 'assist-digital-focus', question: 'Saan ninyo kailangan ng digital na tulong: online na pagbebenta, imbentaryo, pagbabayad, o mga tala ng negosyo?', reason: 'Tinutukoy ang digital na gamit o serbisyong pinakamakakatulong.' },
+    { id: 'assist-digital-current', question: 'Anong gamit ninyo sa gawaing iyon ngayon, at ano ang gusto ninyong mapadali?', reason: 'Nililinaw kung kailangan ng bagong tool o tulong sa kasalukuyang gamit.' },
+  ],
   'lab-testing': [
     {
       id: 'assist-lab-tests',
@@ -495,6 +503,11 @@ const questionsByAssistanceTl: Record<string, AssessmentFollowUp[]> = {
     },
   ],
 };
+
+export function getServiceQuestions(kind: string, lang: AssessmentLang): readonly AssessmentFollowUp[] {
+  const map = lang === 'tl' ? questionsByAssistanceTl : questionsByAssistanceEn;
+  return Object.hasOwn(map, kind) ? map[kind] : [];
+}
 
 export function getAssessmentQuestions(
   industry: string,

@@ -103,6 +103,7 @@ export async function useWorkspaceFixture(
     programTrack: trainingOnly ? 'PSTO Training' : 'SETUP 4.0 iFund',
     classification,
     canvassingShortlist: [scopedDryer],
+    ...(!trainingOnly ? { proposal: { executiveSummary: 'Draft proposal for Morning Harvest.', generatedMode: 'deepseek' } } : {}),
     documents: [
       { key: 'letter-of-intent', label: 'Letter of Intent addressed to DOST Regional Director / PSTD', stage: 'TNA', required: true, status: 'verified', reference: 'LOI-01' },
       { key: 'tna-form-01', label: 'Accomplished DOST TNA Form 01 & Attachment A (Enterprise Profile)', stage: 'TNA', required: true, status: 'submitted', reference: 'TNA-01' },
@@ -319,8 +320,7 @@ export async function useWorkspaceFixture(
       'export const updateUserAccess = async () => {}',
       'export const resetUserPassword = async () => {}',
       'export const createCase = async () => {}',
-      'export const listApplicationReferrals = async () => ({ referrals: [], recipients: [{ uid: "receiver-1", fullName: "Training Coordinator", organization: "PSTO" }] })',
-      'export const sendApplicationReferral = async (applicationId, input) => ({ id: "referral-1", applicationId, expertUid: input.recipientUid, category: input.pathway, status: "pending" })',
+      'export const listApplicationReferrals = async () => ({ automatic: { status: "assigned", pathway: "Training", agency: "DOST PSTO", recipientName: "Training Coordinator" }, referrals: [], recipients: [] })',
       'export const listStaffApplications = ' + service(data(setupApplication)),
       'export const verifyApplicationDocument = async (_id, docKey, status, ref, hardCopyReceived) => ({ ...' + JSON.stringify(setupApplication) + ', documents: ' + JSON.stringify(setupApplication.documents) + '.map((d) => d.key === docKey ? { ...d, status, reference: ref, ...(typeof hardCopyReceived === "boolean" ? { hardCopyReceived, hardCopyReceivedAt: hardCopyReceived ? "2026-12-01T12:00:00Z" : undefined } : {}), ...(status === "verified" ? { verifiedAt: "2026-12-01T12:00:00Z", verifiedBy: "Test Member" } : {}) } : d) })',
       'export const runApplicationAiScreening = async () => { const brief = { mode: "rules-fallback", generatedAt: "2026-11-30T11:00:00Z", overallScore: 79, suggestedAction: "revise", technicalScore: 82, financialScore: 76, marketScore: 79, technicalNotes: "Verify 220V outlet.", financialNotes: "36-mo refund feasible.", marketNotes: "Good demand.", missingRequirements: ["Three (3) Competitive Supplier Quotations & Technical Specs"], riskFlags: ["Confirm working capital"], suggestedConditions: ["Submit 3 supplier quotes"], summary: "Pre-screening score 79/100; 1 missing requirement." }; return { brief, application: { ...' + JSON.stringify(setupApplication) + ', aiScreening: brief } }; }',

@@ -21,7 +21,8 @@ const MIME_TYPES = new Map([
   ['.jpeg', 'image/jpeg'],
   ['.webp', 'image/webp'],
   ['.woff2', 'font/woff2'],
-  ['.ico', 'image/x-icon']
+  ['.ico', 'image/x-icon'],
+  ['.pdf', 'application/pdf']
 ]);
 
 const {
@@ -46,10 +47,21 @@ const distDir = path.resolve(process.cwd(), 'dist');
 const distIndex = path.join(distDir, 'index.html');
 const hasDist = existsSync(distIndex);
 
-const host = process.env.HOST || '127.0.0.1';
+const host = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
 const port = Number(process.env.PORT || 8787);
 
 createServer((req, res) => {
+  const rawPath = (req.url || '/').split('?')[0];
+  if (rawPath === '/api/health' && (req.method === 'GET' || req.method === 'HEAD')) {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    res.end(JSON.stringify({ ok: true, service: 'matchpath-ai' }));
+    return;
+  }
+
   void localApi(req, res, () => {
     if (!hasDist || (req.method !== 'GET' && req.method !== 'HEAD')) {
       res.writeHead(404, { 'Content-Type': 'application/json' });

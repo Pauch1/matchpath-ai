@@ -217,7 +217,9 @@ export async function runMarketScoping(config: {
     serperApiKey,
     fetcher = globalThis.fetch
   } = config;
-  const classification = config.classification ?? classifyMsmeConcern({ profile, assessment });
+  const selected = assessment?.answers?.guided?.assistanceTypes;
+  const equipmentRequested = !selected?.length || selected.includes('equipment');
+  const classification = selected?.length ? classifyMsmeConcern({ profile, assessment }) : config.classification ?? classifyMsmeConcern({ profile, assessment });
   const baseQuery = buildPublicSearchQuery({ classification, profile, assessment });
   const sanitizedCustom = (filters?.query ?? '')
     .replace(/[^a-zA-Z0-9\s/-]/g, ' ')
@@ -235,7 +237,7 @@ export async function runMarketScoping(config: {
   let checkedAt = '2026-12-01';
   const today = new Date().toISOString().slice(0, 10);
 
-  if (liveSearchUrl) {
+  if (equipmentRequested && liveSearchUrl) {
     try {
       const response = await fetcher(liveSearchUrl, {
         method: 'POST',
@@ -263,7 +265,7 @@ export async function runMarketScoping(config: {
     } catch {
       // Gracefully keep verified starter leads when live search webhook is unreachable
     }
-  } else if (tavilyApiKey) {
+  } else if (equipmentRequested && tavilyApiKey) {
     try {
       const response = await fetcher('https://api.tavily.com/search', {
         method: 'POST',
@@ -303,7 +305,7 @@ export async function runMarketScoping(config: {
     } catch {
       // Gracefully keep verified starter leads when Tavily is unreachable
     }
-  } else if (serperApiKey) {
+  } else if (equipmentRequested && serperApiKey) {
     try {
       const response = await fetcher('https://google.serper.dev/search', {
         method: 'POST',
@@ -355,21 +357,21 @@ export async function runMarketScoping(config: {
     supplierRatings
   });
 
-  const historicalCases = matchHistoricalCases({ classification });
-  const impactEstimate = estimateBusinessImpact({
+  const historicalCases = equipmentRequested ? matchHistoricalCases({ classification }) : [];
+  const impactEstimate = equipmentRequested ? estimateBusinessImpact({
     requestedAmount: requestedAmount || assessment?.answers?.guided?.budgetPhp || 85_000,
     counterpartReady: assessment?.answers?.guided?.counterpartEquityReady,
     primaryDomain: classification.primaryDomain
-  });
+  }) : undefined;
 
-  const researchBrief = buildMarketResearchBrief({
+  const researchBrief = equipmentRequested ? buildMarketResearchBrief({
     profile,
     assessment,
     classification,
     equipmentShortlist: scoped.equipmentShortlist,
     publicCategory: publicQuery.category,
     publicProvince: publicQuery.province
-  });
+  }) : undefined;
 
   return {
     classification,

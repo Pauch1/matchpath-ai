@@ -16,11 +16,13 @@ import {
   SETUP_IFUND_CAP
 } from '../src/services/dostWorkflow.ts';
 import { classifyMsmeConcern, evaluateCaseReadiness } from '../src/services/marketScoping.ts';
+import { recommendationMatchesAssistance } from '../src/services/matchingEngine.ts';
 import type { AccountStatus, UserProfile, UserRole } from '../src/types/auth';
 import type {
   AiScreeningBrief,
   AssessmentAnswers,
   AssessmentRecord,
+  AutomaticReferral,
   AssistanceProgramCall,
   BusinessProfile,
   BusinessSectorLabel,
@@ -47,6 +49,7 @@ import type {
   VerifiedSupplierRating
 } from '../src/types/workspace';
 
+import { getReferralRecommendation, matchingDostAgencies } from './automaticReferral.ts';
 import {
   createSeedDatabase,
   hashPassword,
@@ -54,6 +57,7 @@ import {
   type LocalDatabase,
   type StoredUser
 } from './seedData.ts';
+
 
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -442,6 +446,10 @@ export class LocalStore {
       throw new StoreError(403, 'auth/forbidden', 'Only the assigned expert or DOST staff can inspect this case dossier.');
     }
 
+    if (!isStaff && existing.routingSource === 'automatic') {
+      return { caseId, businessProfile: null, latestAssessment: null, setupApplication: null };
+    }
+
     const businessProfile = this.getBusinessProfile(existing.ownerUid);
     const latestAssessment =
       (existing.assessmentId ? this.getAssessmentById(existing.assessmentId) : null) ??
@@ -652,6 +660,8 @@ export class LocalStore {
       expertUid: string;
       applicationId?: string;
       sharedProofUrls?: string[];
+      routingSource?: ExpertCase['routingSource'];
+      routingAgency?: string;
       assessmentId?: string;
       title: string;
       description: string;
@@ -671,6 +681,56 @@ export class LocalStore {
     this.db.expertCases.push(record);
     this.persist();
     return record;
+  }
+
+  automaticReferralStatus(app: SetupApplication, assign = false): AutomaticReferral {
+    const existing = this.listAllCases().find((item) => item.applicationId === app.id);
+    if (existing) {
+      const receiver = this.db.users.find((user) => user.uid === existing.expertUid);
+      return {
+        status: existing.status === 'resolved' ? 'closed' : 'assigned',
+        pathway: existing.category,
+        agency: existing.routingAgency ?? receiver?.organization,
+        recipientName: receiver?.fullName
+      };
+    }
+    if (app.stage === 'disapproved' || app.stage === 'returned' || app.stage === 'monitoring') return { status: 'closed' };
+    if (app.screening?.status === 'failed') return { status: 'needs-classification' };
+    if (!app.aiScreening || app.screening?.status === 'queued') return { status: 'screening' };
+    const route = getReferralRecommendation(app);
+    if (!route.pathway) return { status: 'needs-classification' };
+
+    const province = app.province || extractProvince(this.getBusinessProfile(app.ownerUid)?.address);
+    const agencies = matchingDostAgencies(this.listDirectory(), route.pathway, province);
+    const activeExperts = this.listUsers('expert').filter((expert) => expert.status === 'active');
+    const coveringAgencies = agencies.some((agency) => agency.officeLevel !== 'National')
+      ? agencies.filter((agency) => agency.officeLevel !== 'National')
+      : agencies;
+    const matches = new Map(coveringAgencies.flatMap((agency) => {
+      const expert = activeExperts.find((user) => user.email.toLowerCase() === agency.contact.trim().toLowerCase());
+      return expert ? [[expert.uid, { agency, expert }] as const] : [];
+    }));
+    if (!coveringAgencies.length) return { status: 'waiting-for-agency', ...route };
+    const match = matches.size === 1 ? [...matches.values()][0] : undefined;
+    if (!match || !assign) return {
+      status: 'waiting-for-account',
+      ...route,
+      agency: coveringAgencies.length === 1 ? coveringAgencies[0].organization : undefined
+    };
+
+    this.createCase('automatic-referral', {
+      applicationId: app.id,
+      businessName: app.businessName,
+      ownerUid: app.ownerUid,
+      expertUid: match.expert.uid,
+      title: route.pathway + ' — ' + app.businessName,
+      category: route.pathway,
+      description: 'Review this request for ' + route.pathway.toLowerCase() + ' assistance and record the next step.',
+      routingSource: 'automatic',
+      routingAgency: match.agency.organization,
+      sharedProofUrls: []
+    });
+    return { status: 'assigned', ...route, agency: match.agency.organization, recipientName: match.expert.fullName };
   }
 
   referApplication(actor: SafeUser, appId: string, recipientUid: string, pathway: string, sharedKeys: string[]): ExpertCase {
@@ -830,7 +890,7 @@ export class LocalStore {
     const profile = this.getBusinessProfile(assessment.ownerUid);
     const recs = this.listRecommendationsForAssessment(assessment.id!);
     const inferredAmount = recs
-      .filter((r) => r.costMin >= 8000 && r.reviewStatus !== 'rejected')
+      .filter((r) => r.costMin >= 8000 && r.reviewStatus !== 'rejected' && recommendationMatchesAssistance(r.techId, assessment.answers.guided?.assistanceTypes?.length ? ['equipment'] : []))
       .reduce((sum, r) => sum + r.costMax, 0);
     const rawAmount =
       typeof input.requestedAmount === 'number' && Number.isFinite(input.requestedAmount) && input.requestedAmount > 0

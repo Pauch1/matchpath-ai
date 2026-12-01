@@ -1,5 +1,6 @@
 import type {
   AssessmentRecord,
+  AssistanceNeedType,
   BusinessImpactEstimate,
   BusinessProfile,
   BusinessSectorLabel,
@@ -41,6 +42,7 @@ export const TECHNICAL_DOMAINS: readonly TechnicalDomainLabel[] = [
   'Metals and fabrication',
   'Digital operations',
   'Lab testing and quality',
+  'Intellectual property',
   'Utilities and resource efficiency',
   'Needs classification'
 ];
@@ -470,6 +472,7 @@ export function classifyMsmeConcern(input: {
   // Score technical domains independently from business sector (English + Tagalog/Taglish keywords + explicit assistanceTypes)
   const assist = g?.assistanceTypes ?? [];
   const wantsEquipment = assist.length === 0 || assist.includes('equipment');
+  const allows = (need: AssistanceNeedType, inferred: boolean) => assist.length ? assist.includes(need) : inferred;
   const rawDomainScores: { domain: TechnicalDomainLabel; score: number; reason: string }[] = [
     {
       domain: 'Processing and preservation',
@@ -537,7 +540,16 @@ export function classifyMsmeConcern(input: {
       reason: 'Site conditions flag electrical load, waste disposal, or utility reliability constraints.'
     }
   ];
-  const domainScores = rawDomainScores.filter((d) => d.score > 0).sort((a, b) => b.score - a.score);
+  if (allows('patent-ip', false)) {
+    rawDomainScores.push({ domain: 'Intellectual property', score: 6, reason: 'The applicant selected Patent/IP assistance.' });
+  }
+  const serviceDomains: Partial<Record<AssistanceNeedType, TechnicalDomainLabel>> = {
+    'patent-ip': 'Intellectual property', 'lab-testing': 'Lab testing and quality', packaging: 'Packaging and labeling',
+    'training-food-safety': 'Lab testing and quality', 'digital-tools': 'Digital operations'
+  };
+  const scopedDomains = new Set(assist.map((need) => serviceDomains[need]));
+  const domainScores = rawDomainScores.filter((d) => d.score > 0 && (wantsEquipment || scopedDomains.has(d.domain)))
+    .sort((a, b) => b.score - a.score);
 
   const primaryDomain: TechnicalDomainLabel = domainScores[0]?.domain ?? 'Needs classification';
   const secondaryDomains = domainScores.slice(1, 3).map((d) => d.domain);
@@ -545,7 +557,8 @@ export function classifyMsmeConcern(input: {
   if (domainScores[1]) evidence.push(`Secondary domain: ${domainScores[1].domain} — ${domainScores[1].reason}`);
 
   // Observed gap stored separately from sector and domain
-  const observedGap = g?.bottleneck?.trim()
+  const reportedServiceNeed = !wantsEquipment ? g?.followUps?.find((item) => item.id.startsWith('assist-'))?.answer.trim() : undefined;
+  const observedGap = reportedServiceNeed || (g?.bottleneck?.trim()
     ? g.bottleneck.trim()
     : primaryDomain === 'Processing and preservation'
       ? 'Inconsistent processing throughput or moisture control.'
@@ -559,7 +572,7 @@ export function classifyMsmeConcern(input: {
               ? 'Manual sales, checkout, or inventory tracking.'
               : primaryDomain === 'Lab testing and quality'
                 ? 'Missing certified laboratory quality or shelf-life validation.'
-                : 'Operational bottleneck needs on-site PSTO verification.';
+                : 'Operational bottleneck needs on-site PSTO verification.');
 
   // Determine intervention type (respect explicit non-equipment DOST selections)
   let interventionType: InterventionType = 'Equipment or process upgrade';
@@ -609,7 +622,7 @@ export function classifyMsmeConcern(input: {
     }
   }
 
-  if (assist.includes('patent-ip') || /(patent|utility model|trademark|copyright|intellectual property|\bip\b)/i.test(text)) {
+  if (allows('patent-ip', /(patent|utility model|trademark|copyright|intellectual property|\bip\b)/i.test(text))) {
     candidatePrograms.push({
       program: 'DOST-TAPI IP Assistance (Patent, Utility Model & Trademark Referral)',
       reason: 'Patent, utility model, industrial design, and trademark filings are assisted through DOST-TAPI & IPOPHL outside SETUP equipment loans.',
@@ -617,7 +630,7 @@ export function classifyMsmeConcern(input: {
     });
   }
 
-  if (assist.includes('lab-testing') || /(lab|rstl|onelab|moisture|ph|mold|shelf life|microb|food|beverage)/i.test(text)) {
+  if (allows('lab-testing', /(lab|rstl|onelab|moisture|ph|mold|shelf life|microb|food|beverage)/i.test(text))) {
     candidatePrograms.push({
       program: 'DOST-MIMAROPA RSTL / OneLab',
       reason: 'Provides moisture, pH, microbiological, nutrition, and shelf-life lab testing (separate from equipment quotations).',
@@ -625,7 +638,7 @@ export function classifyMsmeConcern(input: {
     });
   }
 
-  if (assist.includes('packaging') || primaryDomain === 'Packaging and labeling' || secondaryDomains.includes('Packaging and labeling')) {
+  if (allows('packaging', primaryDomain === 'Packaging and labeling' || secondaryDomains.includes('Packaging and labeling'))) {
     candidatePrograms.push({
       program: 'DOST Packaging & Labeling Assistance (ITDI / MIMAROPA)',
       reason: 'Supports moisture-barrier pouch specification and FDA-compliant retail label design.',
@@ -633,7 +646,7 @@ export function classifyMsmeConcern(input: {
     });
   }
 
-  if (assist.includes('training-food-safety') || /(food safety|cgmp|haccp|sanitation|training|pagsasanay)/i.test(text)) {
+  if (allows('training-food-safety', /(food safety|cgmp|haccp|sanitation|training|pagsasanay)/i.test(text))) {
     candidatePrograms.push({
       program: 'DOST Food Safety (cGMP / HACCP) & Technical Skills Training',
       reason: 'Equips owners and staff with Good Manufacturing Practices, food-safety compliance, and operational skills via PSTO & regional specialists.',
@@ -641,16 +654,16 @@ export function classifyMsmeConcern(input: {
     });
   }
 
-  if (
+  if (allows('consultancy', true) && (
     sectorResult.sector === 'Crop and livestock production' ||
     sectorResult.sector === 'Fisheries and aquaculture'
-  ) {
+  )) {
     candidatePrograms.push({
       program: 'CAPE (Consultancy for Agricultural Productivity Enhancement)',
       reason: 'Non-equipment farm/aquaculture productivity consultancy available ahead of or alongside SETUP.',
       source: 'DOST-MIMAROPA Agri-Aqua Support'
     });
-  } else if (assist.includes('consultancy') || /(slow|layout|bottleneck|waste|throughput|defect|productivity|consult|konsultasyon)/i.test(text)) {
+  } else if (allows('consultancy', /(slow|layout|bottleneck|waste|throughput|defect|productivity|consult|konsultasyon)/i.test(text))) {
     candidatePrograms.push({
       program: 'MPEX (Manufacturing Productivity Extension)',
       reason: 'Industrial engineering plant-layout and process bottleneck consultancy.',
@@ -658,12 +671,11 @@ export function classifyMsmeConcern(input: {
     });
   }
 
-  if (
-    assist.includes('digital-tools') ||
+  if (allows('digital-tools',
     primaryDomain === 'Digital operations' ||
     assessment?.answers?.goals?.includes('online') ||
     /(onestore|e-commerce|online|digital|inventory|pos\b)/i.test(text)
-  ) {
+  )) {
     candidatePrograms.push({
       program: 'DOST oneStore.ph & MIMAROPA SUC Digitalization Initiatives',
       reason: 'Connects MSME products to wider markets via oneStore.ph online hubs/kiosks and builds inventory/production digitalization with MIMAROPA SUCs.',
@@ -671,7 +683,7 @@ export function classifyMsmeConcern(input: {
     });
   }
 
-  if (/(research grant|r&d|thesis|clinical trial|academic research)/i.test(text)) {
+  if (!assist.length && /(research grant|r&d|thesis|clinical trial|academic research)/i.test(text)) {
     candidatePrograms.push({
       program: 'DOST Regional R&D Councils (Referral Only)',
       reason: 'Academic and R&D proposals are redirected to DOST R&D councils rather than SETUP.',
@@ -853,7 +865,13 @@ export function scopeMarketLeads(input: {
   serviceReferrals: ScopedSupplierMatch[];
   totalEvaluated: number;
 } {
-  const { profile, assessment, leads = VERIFIED_SOURCING_LEADS, filters = {}, supplierRatings = {} } = input;
+  const { profile, assessment, leads: catalog = VERIFIED_SOURCING_LEADS, filters = {}, supplierRatings = {} } = input;
+  const selected = assessment?.answers?.guided?.assistanceTypes;
+  const leads = !selected?.length ? catalog : catalog.filter((lead) => {
+    if (lead.kind === 'equipment') return selected.includes('equipment');
+    if (lead.kind === 'material') return selected.includes('packaging');
+    return selected.includes('lab-testing') && lead.id === 'dost-mimaropa-rstl';
+  });
   const classification = input.classification ?? classifyMsmeConcern({ profile, assessment });
   const text = collectText(profile, assessment);
   const guidedProduct = (assessment?.answers?.guided?.product ?? '').trim();

@@ -52,6 +52,7 @@ function buildSystemPrompt(language?: 'en' | 'tl'): string {
     langInstruction,
     'Fill information gaps relevant to the requested assistance types (product, process, capacity, utilities, climate, resources, readiness, site, testing, packaging, training, consultancy, or ip). Do not ask factory/machinery questions if the owner only requested non-equipment support such as patent/IP, lab testing, packaging, training, or consultancy. Ask about weather or humidity only when relevant. Use one distinct topic per question.',
     'Do not repeat covered questions, assume unstated facts, recommend suppliers or purchases, or make an approval, eligibility, compliance, or safety determination.',
+    'For IP requests ask only about the type of protection or public-disclosure status. Never request confidential invention details or design files.',
     'Do not request personal, contact, account, financial identifier, or exact location details. Avoid making claims about local conditions.',
     'Return exactly JSON of this shape: {"questions":[{"topic":"capacity","question":"How many kilograms do you handle per batch?","reason":"Helps compare equipment capacity."}]}',
     'Allowed topic values are product, process, capacity, utilities, climate, resources, readiness, site, testing, packaging, training, consultancy, and ip. Use {"questions":[]} if no relevant question remains.'
@@ -102,19 +103,32 @@ function comparableWords(value: string): string {
   return [...new Set(words.filter((word) => !IGNORED_WORDS.has(word)))].sort().join(' ');
 }
 
-function validateQuestions(raw: unknown, coveredQuestions: string[]): FollowUp[] {
+const topicsByAssistance: Record<string, readonly string[]> = {
+  'lab-testing': ['testing'],
+  packaging: ['packaging'],
+  'training-food-safety': ['training'],
+  consultancy: ['consultancy', 'process'],
+  'patent-ip': ['ip'],
+  'digital-tools': ['readiness', 'process']
+};
+
+function validateQuestions(raw: unknown, input: FollowUpInput): FollowUp[] {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).length !== 1) return [];
   const { questions } = raw as { questions?: unknown };
   if (!Array.isArray(questions) || questions.length > 3) return [];
 
-  const covered = new Set(coveredQuestions.map(comparableWords));
+  const tracks = input.assistanceTypes ?? [];
+  const topics = tracks.length && !tracks.includes('equipment')
+    ? new Set(tracks.flatMap((track) => topicsByAssistance[track] ?? []))
+    : TOPICS;
+  const covered = new Set(input.coveredQuestions.map(comparableWords));
   const usedTopics = new Set<string>();
   const allowed: FollowUp[] = [];
 
   for (const item of questions) {
     if (!item || typeof item !== 'object' || Array.isArray(item) || Object.keys(item).length !== 3) continue;
     const { topic, question: rawQuestion, reason: rawReason } = item as Record<string, unknown>;
-    if (typeof topic !== 'string' || !TOPICS.has(topic) || usedTopics.has(topic)) continue;
+    if (typeof topic !== 'string' || !topics.has(topic) || usedTopics.has(topic)) continue;
     const question = text(rawQuestion, 160);
     const reason = text(rawReason, 140);
     if (!question || question.length < 12 || !question.endsWith('?') || !reason ||
@@ -157,7 +171,7 @@ export async function generateAssessmentFollowUps(
     const answer = body?.choices?.[0];
     const content = answer?.message?.content;
     if (answer?.finish_reason !== 'stop' || typeof content !== 'string' || content.length > 2400) return [];
-    return validateQuestions(JSON.parse(content), input.coveredQuestions);
+    return validateQuestions(JSON.parse(content), input);
   } catch {
     return [];
   }

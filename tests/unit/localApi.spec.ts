@@ -24,6 +24,52 @@ async function login(handler: ReturnType<typeof createLocalApiHandler>, email: s
 }
 
 describe('local REST API and RBAC boundaries', () => {
+  it.each([
+    [['patent-ip'], ['patent-ip-tapi'], ['patent-ip']],
+    [['patent-ip', 'lab-testing', 'packaging'], ['patent-ip-tapi', 'rstl-lab-testing', 'packaging-labeling'], ['patent-ip', 'lab-testing', 'packaging']]
+  ])('scopes recommendations and receiving pathways to %j', async (selected, expectedIds, tracks) => {
+    const store = new LocalStore({ inMemory: true });
+    const handler = createLocalApiHandler({ store, apiKey: 'fixture', fetcher: async () => Response.json({
+      choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({
+        referralPathway: 'Technology upgrading', referralReason: 'Out of scope.'
+      }) } }]
+    }) });
+    const msme = await login(handler, 'island.harvest@matchpath.test');
+    const staff = await login(handler, 'dost.demo@matchpath.test');
+    const answers = {
+      digitalMaturity: 1, inventoryManagement: 'manual', accountingMethod: 'manual', onlinePresence: 'none', connectivity: 'limited',
+      productionChallenges: ['quality'], goals: ['productivity'], budgetRange: 'medium',
+      guided: { version: 1, assistanceTypes: selected, product: 'Mango packs', process: 'Dry and seal', bottleneck: 'Humid weather' }
+    };
+    const created = await handler(jsonReq('/api/assessments', 'POST', { answers, industry: 'Food Processing' }, msme.token));
+    expect(created.status).toBe(201);
+    const { assessment } = await created.json();
+    const recommendations = await handler(jsonReq('/api/recommendations/generate', 'POST', {
+      assessmentId: assessment.id, answers
+    }, msme.token));
+    expect(recommendations.status).toBe(201);
+    expect((await recommendations.json()).recommendations.map((r: { techId: string }) => r.techId).sort()).toEqual([...expectedIds].sort());
+    const market = await handler(jsonReq('/api/market-scope', 'POST', { assessmentId: assessment.id }, msme.token));
+    const scope = await market.json();
+    expect(scope.classification.candidatePrograms).toHaveLength(tracks.length);
+    expect(scope.equipmentShortlist).toEqual([]);
+    expect(scope.historicalCases).toEqual([]);
+    expect(scope.serviceReferrals).toHaveLength(selected.includes('lab-testing') ? 1 : 0);
+    expect(scope.materialsShortlist).toHaveLength(selected.includes('packaging') ? 1 : 0);
+    if (tracks.length === 1) expect(scope.classification.primaryDomain).toBe('Intellectual property');
+
+    const pathways: Record<string, string> = { 'patent-ip': 'IP assistance', 'lab-testing': 'Laboratory testing', packaging: 'Packaging' };
+    for (const serviceTrack of tracks) {
+      const request = await handler(jsonReq('/api/applications', 'POST', { assessmentId: assessment.id, serviceTrack }, msme.token));
+      expect(request.status).toBe(201);
+      const { application } = await request.json();
+      expect(application).toMatchObject({ serviceTrack, requestedAmount: 0 });
+      await expect.poll(() => store.getApplication(application.id)?.screening?.status).toBe('complete');
+      const referral = await handler(jsonReq('/api/staff/applications/' + application.id + '/referrals', 'GET', undefined, staff.token));
+      expect((await referral.json()).automatic.pathway).toBe(pathways[serviceTrack]);
+    }
+  });
+
   it('authenticates seeded demo accounts, rejects bad passwords, and registers new MSMEs', async () => {
     const store = new LocalStore({ inMemory: true });
     const handler = createLocalApiHandler({ store });
@@ -209,8 +255,10 @@ describe('local REST API and RBAC boundaries', () => {
   it('runs the end-to-end DOST SETUP application, document checklist, AI screening (DeepSeek + fallback), and RTEC stage workflow', async () => {
     const store = new LocalStore({ inMemory: true });
     let deepSeekCalls = 0;
-    const mockFetcher = (async () => {
+    const mockFetcher = (async (_url, init) => {
       deepSeekCalls += 1;
+      const input = JSON.parse(String(init?.body));
+      const isFunding = input.messages?.[0]?.content?.startsWith('You are');
       return new Response(
         JSON.stringify({
           choices: [
@@ -218,6 +266,8 @@ describe('local REST API and RBAC boundaries', () => {
               finish_reason: 'stop',
               message: {
                 content: JSON.stringify({
+                  referralPathway: isFunding ? 'Laboratory testing' : undefined,
+                  referralReason: 'The MSME needs product testing before it can validate shelf life.',
                   technicalScore: 84,
                   financialScore: 78,
                   marketScore: 81,
@@ -256,6 +306,7 @@ describe('local REST API and RBAC boundaries', () => {
         {
           businessName: 'Romblon Dried Mango Co.',
           ownerName: 'Maria Santos',
+          address: 'Odiongan, Romblon',
           industry: 'Food Processing',
           yearsOperating: 4,
           annualRevenueRange: '₱300,001–₱3,000,000',
@@ -302,6 +353,38 @@ describe('local REST API and RBAC boundaries', () => {
     expect(createdApp.stage).toBe('intake');
     await expect.poll(() => store.getApplication(createdApp.id)?.aiScreening?.mode).toBe('deepseek');
     expect(deepSeekCalls).toBe(1);
+
+    const automaticPath = '/api/staff/applications/' + createdApp.id + '/referrals';
+    const expertReceiver = await login(handlerWithAi, 'expert.demo@matchpath.test');
+    const pending = await handlerWithAi(jsonReq(automaticPath, 'GET', undefined, dost.token));
+    expect((await pending.json()).automatic).toMatchObject({ pathway: 'Laboratory testing', status: 'waiting-for-agency' });
+    const directoryEntry = {
+      type: 'institution',
+      name: 'DOST Romblon Laboratory Testing',
+      organization: 'DOST PSTO-Romblon',
+      expertise: ['Laboratory testing'],
+      location: 'Romblon',
+      contact: 'expert.demo@matchpath.test'
+    };
+    const unverified = await handlerWithAi(jsonReq('/api/directory', 'POST', { ...directoryEntry, verified: false }, dost.token));
+    expect(unverified.status).toBe(201);
+    expect(store.listExpertCases(expertReceiver.profile.uid).filter((item) => item.applicationId === createdApp.id)).toHaveLength(0);
+    const verified = await handlerWithAi(jsonReq('/api/directory', 'POST', { ...directoryEntry, verified: true }, dost.token));
+    expect(verified.status).toBe(201);
+    const automated = await handlerWithAi(jsonReq(automaticPath, 'GET', undefined, dost.token));
+    expect((await automated.json()).automatic).toMatchObject({ status: 'assigned', pathway: 'Laboratory testing', agency: 'DOST PSTO-Romblon' });
+    await handlerWithAi(jsonReq('/api/staff/applications', 'GET', undefined, dost.token));
+    const inbox = await handlerWithAi(jsonReq('/api/cases/expert', 'GET', undefined, expertReceiver.token));
+    const assignedCases = (await inbox.json()).cases.filter((item: { applicationId?: string }) => item.applicationId === createdApp.id);
+    expect(assignedCases).toHaveLength(1);
+    expect(assignedCases[0]).toMatchObject({
+      expertUid: expertReceiver.profile.uid,
+      category: 'Laboratory testing',
+      routingSource: 'automatic',
+      sharedProofUrls: []
+    });
+    const automaticContext = await handlerWithAi(jsonReq('/api/cases/' + assignedCases[0].id + '/context', 'GET', undefined, expertReceiver.token));
+    expect((await automaticContext.json()).context).toMatchObject({ businessProfile: null, latestAssessment: null, setupApplication: null });
 
     const trainingResponse = await handlerWithAi(
       jsonReq('/api/applications', 'POST', { assessmentId, serviceTrack: 'training', requestedAmount: 99_000 }, msme.token)

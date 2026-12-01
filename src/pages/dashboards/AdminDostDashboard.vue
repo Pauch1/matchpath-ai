@@ -88,7 +88,7 @@
                   <h1>
                     Good day, {{ firstName }}!
                   </h1>
-                  <p>Spot what is blocking each SETUP case and jump straight to the right queue.</p>
+                  <p>Manage applications, recommendations, and referrals.</p>
                 </div>
                 <button type="button" class="report-link-btn" @click="router.push('/reports')">
                   View aggregate stats in Reports &amp; Analytics →
@@ -98,63 +98,20 @@
               <workspace-skeleton v-if="summaryLoading" label="Loading workspace statistics" />
               <p v-else-if="summaryError" class="mp-feedback" role="alert">{{ summaryError }}</p>
 
-              <!-- Action-First Casework Queues: Needs my review | Waiting on MSME | Ready for endorsement -->
-              <section v-if="!summaryLoading" class="action-buckets" aria-label="Actionable SETUP queues">
-                <article
-                  v-for="bucket in dashboardBuckets"
-                  :key="bucket.key"
-                  class="content-card bucket-card"
-                  :class="'bucket-tone-' + bucket.tone"
-                >
-                  <div class="bucket-top">
-                    <div>
-                      <span class="bucket-kicker">{{ bucket.label }}</span>
-                      <strong class="bucket-count mp-metric">{{ bucket.items.length }}</strong>
-                    </div>
-                    <button
-                      type="button"
-                      class="bucket-open-link"
-                      @click="openQueueBucket(bucket.key)"
-                    >
-                      Open queue →
-                    </button>
-                  </div>
-                  <p class="bucket-desc">{{ bucket.description }}</p>
-
-                  <ul v-if="bucket.items.length" class="bucket-cases">
-                    <li v-for="entry in bucket.items.slice(0, 3)" :key="entry.app.id">
-                      <button
-                        type="button"
-                        class="bucket-case-btn"
-                        @click="openQueueCase(bucket.key, entry.app.id)"
-                      >
-                        <div class="bucket-case-top">
-                          <strong>{{ entry.app.businessName }}</strong>
-                          <span class="mini-stage">{{ entry.stageLabel }}</span>
-                          <span class="mini-stage">{{ entry.trackLabel }}</span>
-                        </div>
-                        <small>{{ entry.action.blocker }}</small>
-                      </button>
-                    </li>
-                  </ul>
-                  <p v-else class="bucket-empty">No cases in this queue right now.</p>
-                </article>
-              </section>
-
               <!-- Secondary Action Counters (SETUP Pipeline, Pending Tech Reviews, Open Expert Cases) -->
               <section v-if="summary" class="staff-priority" aria-label="Needs attention">
-                <button type="button" @click="openQueueBucket('all')"><strong class="mp-metric">{{ summary.rtecQueueCount ?? staffApps.length }}</strong><span>SETUP apps in pipeline</span><ion-icon :icon="checkmarkDoneOutline" aria-hidden="true" /></button>
+                <button type="button" @click="setPage('SETUP Approvals')"><strong class="mp-metric">{{ summary.rtecQueueCount ?? staffApps.length }}</strong><span>SETUP apps in pipeline</span><ion-icon :icon="checkmarkDoneOutline" aria-hidden="true" /></button>
                 <button type="button" @click="setPage('Technology Recommendations')"><strong class="mp-metric">{{ summary.pendingReviews }}</strong><span>Recommendations awaiting review</span><ion-icon :icon="timeOutline" aria-hidden="true" /></button>
                 <button type="button" @click="setPage('Assigned Cases')"><strong class="mp-metric">{{ summary.openCases }}</strong><span>Open cases</span><ion-icon :icon="pulseOutline" aria-hidden="true" /></button>
               </section>
 
-              <!-- Common Technology Gaps & Potential Beneficiaries Analytics + Event-Driven Program Calls -->
+              <!-- Portfolio counts -->
               <div v-if="decisionAnalytics" class="analytics-grid">
                 <section class="content-card">
                   <div class="card-heading">
                     <div>
                       <h3>Common Technology Gaps &amp; Potential Beneficiaries</h3>
-                      <p>Aggregated across submitted MSME profiles, assessments, and SETUP cases.</p>
+                      <p>Counts from classified assessments and SETUP cases.</p>
                     </div>
                     <ion-icon :icon="analyticsOutline" aria-hidden="true" />
                   </div>
@@ -170,10 +127,7 @@
                     <div v-for="gap in decisionAnalytics.commonGaps.slice(0, 5)" :key="gap.domain" class="bar-item">
                       <div class="bar-label">
                         <span>{{ gap.domain }}</span>
-                        <strong class="mp-metric">{{ gap.count }} ({{ gap.percent }}%)</strong>
-                      </div>
-                      <div class="bar-track" aria-hidden="true">
-                        <div class="bar-fill" :style="{ width: Math.max(8, gap.percent) + '%' }" />
+                        <strong class="mp-metric">{{ gap.count }} {{ gap.count === 1 ? 'record' : 'records' }}</strong>
                       </div>
                     </div>
                   </div>
@@ -183,122 +137,117 @@
                     <div v-for="sec in decisionAnalytics.topSectors.slice(0, 5)" :key="sec.sector" class="bar-item">
                       <div class="bar-label">
                         <span>{{ sec.sector }}</span>
-                        <strong class="mp-metric">{{ sec.count }} ({{ sec.percent }}%)</strong>
-                      </div>
-                      <div class="bar-track" aria-hidden="true">
-                        <div class="bar-fill sector-fill" :style="{ width: Math.max(8, sec.percent) + '%' }" />
+                        <strong class="mp-metric">{{ sec.count }} {{ sec.count === 1 ? 'record' : 'records' }}</strong>
                       </div>
                     </div>
                   </div>
-                </section>
-
-                <section class="content-card">
-                  <div class="card-heading">
-                    <div>
-                      <h3>Event-Driven Assistance Program Calls</h3>
-                      <p>Publishing a call automatically matches and notifies qualified MSMEs.</p>
-                    </div>
-                    <ion-icon :icon="bulbOutline" aria-hidden="true" />
-                  </div>
-
-                  <p v-if="callNotice" role="status" class="call-ok">{{ callNotice }}</p>
-                  <p v-if="callError" role="alert" class="mp-feedback">{{ callError }}</p>
-
-                  <ul v-if="programCalls.length" class="call-list">
-                    <li v-for="c in programCalls.slice(0, 3)" :key="c.id">
-                      <div>
-                        <strong>{{ c.title }}</strong>
-                        <small>{{ c.programTrack }} · Deadline: {{ c.deadline }} · Min {{ c.minYearsOperating }} yr(s)</small>
-                      </div>
-                    </li>
-                  </ul>
-
-                  <details class="call-drawer">
-                    <summary>Publish new assistance call (auto-notify MSMEs)</summary>
-                    <form class="call-form" @submit.prevent="submitProgramCall">
-                      <label>
-                        Call title
-                        <input v-model.trim="callDraft.title" required maxlength="120" placeholder="e.g. Q2 2027 SETUP Equipment Window" />
-                      </label>
-                      <label>
-                        Program track
-                        <input v-model.trim="callDraft.programTrack" required maxlength="80" placeholder="e.g. SETUP 4.0 iFund / RSTL" />
-                      </label>
-                      <div class="call-row2">
-                        <label>
-                          Target sector
-                          <select v-model="callDraft.sector">
-                            <option value="all">All priority sectors</option>
-                            <option v-for="s in sectorChoices" :key="s" :value="s">{{ s }}</option>
-                          </select>
-                        </label>
-                        <label>
-                          Target technical gap
-                          <select v-model="callDraft.domain">
-                            <option value="all">All domains</option>
-                            <option v-for="d in domainChoices" :key="d" :value="d">{{ d }}</option>
-                          </select>
-                        </label>
-                      </div>
-                      <div class="call-row2">
-                        <label>
-                          Min years operating
-                          <input v-model.number="callDraft.minYearsOperating" type="number" min="0" max="15" />
-                        </label>
-                        <label>
-                          Deadline
-                          <input v-model.trim="callDraft.deadline" placeholder="2027-06-30" />
-                        </label>
-                      </div>
-                      <label>
-                        Short summary
-                        <textarea v-model.trim="callDraft.summary" required rows="2" placeholder="Describe who qualifies and what assistance is open" />
-                      </label>
-
-                      <div class="call-action-row">
-                        <button
-                          type="button"
-                          class="preview-btn"
-                          :disabled="previewingAudience || publishingCall"
-                          @click="runAudiencePreview"
-                        >
-                          {{ previewingAudience ? 'Checking audience…' : 'Preview matched businesses' }}
-                        </button>
-                        <button type="submit" class="publish-btn" :disabled="publishingCall">
-                          {{ publishingCall ? 'Publishing & matching…' : 'Publish & notify matched businesses' }}
-                        </button>
-                      </div>
-
-                      <!-- Audience Preview Box (distinguishes targeting match from formal eligibility) -->
-                      <div v-if="audiencePreview" class="audience-preview" role="status">
-                        <div class="audience-head">
-                          <strong>{{ audiencePreview.matchedCount }} matched business{{ audiencePreview.matchedCount === 1 ? '' : 'es' }}</strong>
-                          <span class="audience-note">Targeting match only — not a formal eligibility decision</span>
-                        </div>
-                        <div class="audience-filters">
-                          <span v-for="flt in audiencePreview.appliedFilters" :key="flt" class="flt-chip">{{ flt }}</span>
-                        </div>
-                        <ul v-if="audiencePreview.matchedBusinesses.length" class="audience-list">
-                          <li v-for="biz in audiencePreview.matchedBusinesses" :key="biz.ownerUid">
-                            <b>{{ biz.businessName }}</b> · {{ biz.sector }} · {{ biz.domain }} ({{ biz.yearsOperating }} yr)
-                          </li>
-                        </ul>
-                        <p v-else class="audience-empty">No active MSME profiles match the selected filters yet.</p>
-                      </div>
-                    </form>
-                  </details>
                 </section>
               </div>
-
             </template>
+
+            <section v-else-if="activePage === 'Program Calls'" class="content-card module-panel">
+              <div class="card-heading">
+                <div>
+                  <h3>Assistance opportunities</h3>
+                  <p>Publish an assistance opportunity and notify businesses that match your filters.</p>
+                </div>
+                <ion-icon :icon="bulbOutline" aria-hidden="true" />
+              </div>
+
+              <p v-if="callNotice" role="status" class="call-ok">{{ callNotice }}</p>
+              <p v-if="callError" role="alert" class="mp-feedback">{{ callError }}</p>
+
+              <ul v-if="programCalls.length" class="call-list">
+                <li v-for="c in programCalls.slice(0, 3)" :key="c.id">
+                  <div>
+                    <strong>{{ c.title }}</strong>
+                    <small>{{ c.programTrack }} · Deadline: {{ c.deadline }} · Min {{ c.minYearsOperating }} yr(s)</small>
+                  </div>
+                </li>
+              </ul>
+
+              <details class="call-drawer">
+                <summary>Publish new assistance call</summary>
+                <form class="call-form" @submit.prevent="submitProgramCall">
+                  <label>
+                    Call title
+                    <input v-model.trim="callDraft.title" required maxlength="120" placeholder="e.g. Q2 2027 SETUP Equipment Window" />
+                  </label>
+                  <label>
+                    Program track
+                    <input v-model.trim="callDraft.programTrack" required maxlength="80" placeholder="e.g. SETUP 4.0 iFund / RSTL" />
+                  </label>
+                  <div class="call-row2">
+                    <label>
+                      Target sector
+                      <select v-model="callDraft.sector">
+                        <option value="all">All priority sectors</option>
+                        <option v-for="s in sectorChoices" :key="s" :value="s">{{ s }}</option>
+                      </select>
+                    </label>
+                    <label>
+                      Target technical gap
+                      <select v-model="callDraft.domain">
+                        <option value="all">All domains</option>
+                        <option v-for="d in domainChoices" :key="d" :value="d">{{ d }}</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="call-row2">
+                    <label>
+                      Min years operating
+                      <input v-model.number="callDraft.minYearsOperating" type="number" min="0" max="15" />
+                    </label>
+                    <label>
+                      Deadline
+                      <input v-model.trim="callDraft.deadline" placeholder="2027-06-30" />
+                    </label>
+                  </div>
+                  <label>
+                    Short summary
+                    <textarea v-model.trim="callDraft.summary" required rows="2" placeholder="Describe who qualifies and what assistance is open" />
+                  </label>
+
+                  <div class="call-action-row">
+                    <button
+                      type="button"
+                      class="preview-btn"
+                      :disabled="previewingAudience || publishingCall"
+                      @click="runAudiencePreview"
+                    >
+                      {{ previewingAudience ? 'Checking audience…' : 'Preview matched businesses' }}
+                    </button>
+                    <button type="submit" class="publish-btn" :disabled="publishingCall">
+                      {{ publishingCall ? 'Publishing & matching…' : 'Publish & notify matched businesses' }}
+                    </button>
+                  </div>
+
+                  <!-- Audience Preview Box (distinguishes targeting match from formal eligibility) -->
+                  <div v-if="audiencePreview" class="audience-preview" role="status">
+                    <div class="audience-head">
+                      <strong>{{ audiencePreview.matchedCount }} matched business{{ audiencePreview.matchedCount === 1 ? '' : 'es' }}</strong>
+                      <span class="audience-note">Targeting match only — not a formal eligibility decision</span>
+                    </div>
+                    <div class="audience-filters">
+                      <span v-for="flt in audiencePreview.appliedFilters" :key="flt" class="flt-chip">{{ flt }}</span>
+                    </div>
+                    <ul v-if="audiencePreview.matchedBusinesses.length" class="audience-list">
+                      <li v-for="biz in audiencePreview.matchedBusinesses" :key="biz.ownerUid">
+                        <b>{{ biz.businessName }}</b> · {{ biz.sector }} · {{ biz.domain }} ({{ biz.yearsOperating }} yr)
+                      </li>
+                    </ul>
+                    <p v-else class="audience-empty">No active MSME profiles match the selected filters yet.</p>
+                  </div>
+                </form>
+              </details>
+            </section>
 
             <!-- Working modules -->
             <section v-else-if="panel" class="content-card module-panel">
               <component
                 :is="panel"
-                :initial-bucket="activePage === 'SETUP Approvals' ? queueInitialBucket : undefined"
-                :initial-app-id="activePage === 'SETUP Approvals' ? queueInitialAppId : undefined"
                 @open-chat="openCaseChat"
+                @open-queue="setPage('SETUP Approvals')"
                 @updated="refreshDashboardData"
               />
             </section>
@@ -372,7 +321,7 @@ import {
 import { auth } from '@/services/apiClient';
 import { getUserProfile, logoutUser } from '@/services/authService';
 import { openChatbotDrawer } from '@/services/chatbotDrawerState';
-import { applicationStageLabel, applicationTrack, SERVICE_TRACKS, summarizeCaseAction } from '@/services/dostWorkflow';
+import { summarizeCaseAction } from '@/services/dostWorkflow';
 import { BUSINESS_SECTORS, TECHNICAL_DOMAINS } from '@/services/marketScoping';
 import {
   getGrantDecisionAnalytics,
@@ -401,14 +350,11 @@ import type {
   TechnicalDomainLabel
 } from '@/types/workspace';
 
-type QueueBucketFilter = 'all' | 'needs-review' | 'waiting-msme' | 'ready-endorsement';
 
 const router = useRouter();
 
 const profile = ref<UserProfile | null>(null);
 const activePage = ref('Dashboard');
-const queueInitialBucket = ref<QueueBucketFilter>('all');
-const queueInitialAppId = ref('');
 const mobileMenu = ref(false);
 const mobileMenuButton = ref<HTMLButtonElement | null>(null);
 const summaryLoading = ref(true);
@@ -451,39 +397,6 @@ watch(
   }
 );
 
-const evaluatedApps = computed(() =>
-  staffApps.value.map((app) => ({
-    app,
-    stageLabel: applicationStageLabel(app),
-    trackLabel: SERVICE_TRACKS[applicationTrack(app)].label,
-    action: summarizeCaseAction(app)
-  }))
-);
-
-const dashboardBuckets = computed(() => [
-  {
-    key: 'needs-review' as const,
-    label: 'Needs my review',
-    tone: 'amber',
-    description: 'Submitted proofs, pending PSTO receipt, or active RTEC evaluation.',
-    items: evaluatedApps.value.filter((item) => item.action.bucket === 'needs-review')
-  },
-  {
-    key: 'waiting-msme' as const,
-    label: 'Waiting on MSME',
-    tone: 'slate',
-    description: 'Missing required documents or returned for proponent corrections.',
-    items: evaluatedApps.value.filter((item) => item.action.bucket === 'waiting-msme')
-  },
-  {
-    key: 'ready-endorsement' as const,
-    label: 'Ready for endorsement',
-    tone: 'green',
-    description: 'All required proofs verified and physical PSTO dossier recorded.',
-    items: evaluatedApps.value.filter((item) => item.action.bucket === 'ready-endorsement')
-  }
-]);
-
 const role = computed(() => profile.value?.role || 'dost');
 
 const roleLabel = computed(() => {
@@ -516,9 +429,10 @@ type NavGroup = { title: string; items: NavItem[] };
 
 const actionableSetupCount = computed(
   () =>
-    evaluatedApps.value.filter(
-      (i) => i.action.bucket === 'needs-review' || i.action.bucket === 'ready-endorsement'
-    ).length
+    staffApps.value.filter((app) => {
+      const bucket = summarizeCaseAction(app).bucket;
+      return bucket === 'needs-review' || bucket === 'ready-endorsement';
+    }).length
 );
 
 const navigationGroups = computed<NavGroup[]>(() => {
@@ -550,6 +464,7 @@ const navigationGroups = computed<NavGroup[]>(() => {
       title: 'Programs',
       items: [
         { label: isAdmin ? 'MSME Management' : 'MSME Applications', icon: businessOutline },
+        { label: 'Program Calls', icon: bulbOutline },
         { label: 'Directory', icon: libraryOutline, route: '/directory' },
         { label: 'Chatbot', icon: chatbubblesOutline }
       ]
@@ -611,18 +526,6 @@ function setPage(page: string) {
   }
 }
 
-function openQueueBucket(bucket: QueueBucketFilter) {
-  queueInitialBucket.value = bucket;
-  queueInitialAppId.value = '';
-  setPage('SETUP Approvals');
-}
-
-function openQueueCase(bucket: QueueBucketFilter, applicationId: string) {
-  queueInitialBucket.value = bucket;
-  queueInitialAppId.value = applicationId;
-  setPage('SETUP Approvals');
-}
-
 function openCaseChat(applicationId: string) {
   closeMobileMenu();
   openChatbotDrawer(applicationId);
@@ -681,10 +584,6 @@ function navigate(item: NavItem) {
   if (item.route) {
     router.push(item.route);
     return;
-  }
-  if (item.label === 'SETUP Approvals') {
-    queueInitialBucket.value = 'all';
-    queueInitialAppId.value = '';
   }
   setPage(item.label);
 }
@@ -1124,23 +1023,6 @@ onMounted(async () => {
   color: var(--mp-ink);
 }
 
-.bar-track {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--mp-surface-subtle);
-  overflow: hidden;
-}
-
-.bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--mp-accent);
-  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.sector-fill {
-  background: #0d5bb5;
-}
 
 .call-list {
   list-style: none;
@@ -1567,143 +1449,6 @@ onMounted(async () => {
 .report-link-btn:hover {
   border-color: var(--mp-accent);
   background: var(--mp-accent-soft);
-}
-
-.action-buckets {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 18px;
-}
-
-@media (max-width: 1020px) {
-  .action-buckets {
-    grid-template-columns: 1fr;
-  }
-}
-
-.bucket-card {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-  border-top: 3px solid var(--mp-accent);
-}
-
-.bucket-card.bucket-tone-amber {
-  border-top-color: var(--mp-warn-ink);
-}
-
-.bucket-card.bucket-tone-green {
-  border-top-color: var(--mp-ok-ink);
-}
-
-.bucket-card.bucket-tone-slate {
-  border-top-color: var(--mp-muted);
-}
-
-.bucket-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.bucket-kicker {
-  display: block;
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--mp-muted);
-}
-
-.bucket-count {
-  display: block;
-  margin-top: 2px;
-  font-size: 1.75rem;
-  line-height: 1.1;
-  color: var(--mp-ink);
-}
-
-.bucket-open-link {
-  border: 0;
-  background: transparent;
-  padding: 4px 0;
-  color: var(--mp-accent);
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.bucket-open-link:hover {
-  text-decoration: underline;
-}
-
-.bucket-desc {
-  margin: 0;
-  font-size: 0.82rem;
-  line-height: 1.45;
-  color: var(--mp-muted);
-}
-
-.bucket-cases {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.bucket-case-btn {
-  width: 100%;
-  text-align: left;
-  padding: 10px 12px;
-  border-radius: var(--mp-radius-md);
-  border: 1px solid var(--mp-border);
-  background: var(--mp-surface-subtle);
-  font: inherit;
-  cursor: pointer;
-  display: grid;
-  gap: 3px;
-  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.bucket-case-btn:hover {
-  border-color: var(--mp-accent);
-  background: var(--mp-glass-tint);
-}
-
-.bucket-case-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.bucket-case-top strong {
-  font-size: 0.86rem;
-  color: var(--mp-ink);
-}
-
-.mini-stage {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--mp-accent);
-  white-space: nowrap;
-}
-
-.bucket-case-btn small {
-  font-size: 0.78rem;
-  line-height: 1.4;
-  color: var(--mp-muted);
-}
-
-.bucket-empty {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--mp-muted);
-  font-style: italic;
 }
 
 .call-action-row {

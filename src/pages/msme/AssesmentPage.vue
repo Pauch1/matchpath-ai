@@ -46,17 +46,17 @@
           </div>
 
           <ol class="steps" :aria-label="copy.progressLabel">
-            <li v-for="(label, index) in stepTitles" :key="index" :aria-current="stage === index ? 'step' : undefined">
+            <li v-for="({ title, index }, position) in visibleSteps" :key="index" :aria-current="stage === index ? 'step' : undefined">
               <button
                 v-if="index < maxVisitedStage && index !== stage"
                 type="button"
                 class="step-jump"
                 @click="moveTo(index)"
               >
-                <span aria-hidden="true">{{ index + 1 }}</span> {{ label }}
+                <span aria-hidden="true">{{ position + 1 }}</span> {{ title }}
               </button>
               <template v-else>
-                <span aria-hidden="true">{{ index + 1 }}</span> {{ label }}
+                <span aria-hidden="true">{{ position + 1 }}</span> {{ title }}
               </template>
             </li>
           </ol>
@@ -72,57 +72,74 @@
                     <input v-model="base.assistanceTypes" type="checkbox" :value="item.value"> {{ item.label }}
                   </label>
                 </fieldset>
-                <label>{{ copy.qProduct }}
-                  <input
-                    v-model.trim="base.product"
-                    required
-                    maxlength="120"
-                    :placeholder="copy.phProduct"
-                    :aria-invalid="triedStage0 && !base.product ? 'true' : undefined"
-                  >
-                </label>
-                <label>{{ copy.qProcess }}
-                  <textarea
-                    v-model.trim="base.process"
-                    required
-                    maxlength="240"
-                    rows="3"
-                    :placeholder="copy.phProcess"
-                    :aria-invalid="triedStage0 && !base.process ? 'true' : undefined"
-                  />
-                </label>
-                <label>{{ copy.qBottleneck }}
-                  <textarea
-                    v-model.trim="base.bottleneck"
-                    required
-                    maxlength="220"
-                    rows="3"
-                    :placeholder="copy.phBottleneck"
-                    :aria-invalid="triedStage0 && !base.bottleneck ? 'true' : undefined"
-                  />
-                </label>
-                <fieldset class="checks">
-                  <legend>{{ copy.qChallenges }}</legend>
-                  <label v-for="item in challenges" :key="item.value">
-                    <input v-model="readiness.productionChallenges" type="checkbox" :value="item.value"> {{ item.label }}
+                <fieldset v-for="group in serviceQuestionGroups" :key="group.kind" class="follow-up-section">
+                  <legend>{{ group.label }}</legend>
+                  <label v-for="item in group.questions.slice(0, 1)" :key="item.id">
+                    {{ item.question }}
+                    <small :id="'reason-' + item.id">{{ group.kind === 'patent-ip' ? copy.ipScopeNote : item.reason }}</small>
+                    <textarea v-model.trim="followUpAnswers[item.id]" required maxlength="300" rows="2"
+                      :aria-describedby="'reason-' + item.id"
+                      :aria-invalid="triedStage0 && !followUpAnswers[item.id]?.trim() ? 'true' : undefined" />
                   </label>
                 </fieldset>
-                <fieldset class="checks">
-                  <legend>{{ copy.qGoals }}</legend>
-                  <label v-for="item in goals" :key="item.value">
-                    <input v-model="readiness.goals" type="checkbox" :value="item.value"> {{ item.label }}
+                <template v-if="needsPhysicalEquipment">
+                  <label>{{ copy.qProduct }}
+                    <input
+                      v-model.trim="base.product"
+                      required
+                      maxlength="120"
+                      :placeholder="copy.phProduct"
+                      :aria-invalid="triedStage0 && !base.product ? 'true' : undefined"
+                    >
                   </label>
-                </fieldset>
+                  <label>{{ copy.qProcess }}
+                    <textarea
+                      v-model.trim="base.process"
+                      required
+                      maxlength="240"
+                      rows="3"
+                      :placeholder="copy.phProcess"
+                      :aria-invalid="triedStage0 && !base.process ? 'true' : undefined"
+                    />
+                  </label>
+                  <label>{{ copy.qBottleneck }}
+                    <textarea
+                      v-model.trim="base.bottleneck"
+                      required
+                      maxlength="220"
+                      rows="3"
+                      :placeholder="copy.phBottleneck"
+                      :aria-invalid="triedStage0 && !base.bottleneck ? 'true' : undefined"
+                    />
+                  </label>
+                  <fieldset class="checks">
+                    <legend>{{ copy.qChallenges }}</legend>
+                    <label v-for="item in challenges" :key="item.value">
+                      <input v-model="readiness.productionChallenges" type="checkbox" :value="item.value"> {{ item.label }}
+                    </label>
+                  </fieldset>
+                  <fieldset class="checks">
+                    <legend>{{ copy.qGoals }}</legend>
+                    <label v-for="item in goals" :key="item.value">
+                      <input v-model="readiness.goals" type="checkbox" :value="item.value"> {{ item.label }}
+                    </label>
+                  </fieldset>
+                </template>
               </div>
             </section>
 
             <section v-else-if="stage === 1" class="mp-detail">
-              <h2 ref="stageHeading" tabindex="-1">{{ copy.stage1Title }}</h2>
+              <h2 ref="stageHeading" tabindex="-1">{{ needsPhysicalEquipment ? copy.stage1Title : copy.serviceDetailsTitle }}</h2>
               <p class="context">{{ copy.stage1Context }}</p>
               <div class="fields">
-                <p v-if="!needsPhysicalEquipment" class="non-equip-banner" role="status">
-                  {{ copy.nonEquipNote }}
-                </p>
+                <fieldset v-for="group in serviceQuestionGroups" :key="group.kind" class="follow-up-section">
+                  <legend>{{ group.label }}</legend>
+                  <label v-for="item in group.questions.slice(1)" :key="item.id">
+                    {{ item.question }}
+                    <small :id="'reason-' + item.id">{{ item.reason }}</small>
+                    <textarea v-model.trim="followUpAnswers[item.id]" :aria-describedby="'reason-' + item.id" maxlength="300" rows="2" />
+                  </label>
+                </fieldset>
 
                 <template v-if="needsPhysicalEquipment">
                   <label>{{ copy.qEquipment }}
@@ -164,28 +181,7 @@
                   </fieldset>
                 </template>
 
-                <details v-else class="optional-equip-drawer">
-                  <summary>{{ copy.optionalSiteDrawer }}</summary>
-                  <div class="fields" style="margin-top: 12px;">
-                    <label>{{ copy.qEquipment }}
-                      <input v-model.trim="base.equipment" maxlength="160" :placeholder="copy.phEquipment">
-                    </label>
-                    <div class="field-grid">
-                      <label>{{ copy.qPower }}
-                        <select v-model="base.availablePower">
-                          <option v-for="option in powerOptionItems" :key="option.value" :value="option.value">{{ option.label }}</option>
-                        </select>
-                      </label>
-                      <label>{{ copy.qSpace }}
-                        <select v-model="base.workspace">
-                          <option v-for="option in spaceOptionItems" :key="option.value" :value="option.value">{{ option.label }}</option>
-                        </select>
-                      </label>
-                    </div>
-                  </div>
-                </details>
-
-                <div class="field-grid">
+                <div v-if="needsPhysicalEquipment || needsDigitalDetails" class="field-grid">
                   <label>{{ copy.qBudgetPhp }}
                     <input v-model.number="base.budgetPhp" type="number" min="0" step="1" :placeholder="copy.phBudgetPhp">
                   </label>
@@ -221,7 +217,7 @@
                     </select>
                   </label>
                 </div>
-                <fieldset class="readiness">
+                <fieldset v-if="needsPhysicalEquipment || needsDigitalDetails" class="readiness">
                   <legend>{{ copy.digitalLegend }}</legend>
                   <div class="field-grid">
                     <label>{{ copy.qDigitalReadiness }}
@@ -296,14 +292,14 @@
                 <ul>
                   <li><b>{{ copy.unlock1Title }}</b> {{ copy.unlock1Desc }}</li>
                   <li><b>{{ copy.unlock2Title }}</b> {{ copy.unlock2Desc }}</li>
-                  <li><b>{{ copy.unlock3Title }}</b> {{ copy.unlock3Desc }}</li>
+                  <li v-if="needsPhysicalEquipment"><b>{{ copy.unlock3Title }}</b> {{ copy.unlock3Desc }}</li>
                 </ul>
               </div>
             </section>
 
             <p v-if="error" class="mp-feedback" role="alert">{{ error }}</p>
             <footer class="actions">
-              <ion-button v-if="stage > 0" type="button" fill="outline" :disabled="saving" @click="moveTo(stage - 1)">{{ copy.backBtn }}</ion-button>
+              <ion-button v-if="stage > 0" type="button" fill="outline" :disabled="saving" @click="moveTo(stage === 3 && skipFollowUps ? 1 : stage - 1)">{{ copy.backBtn }}</ion-button>
               <ion-button type="submit" :disabled="saving">{{ stage < 3 ? copy.continueBtn : saving ? copy.submittingBtn : copy.submitBtn }}</ion-button>
             </footer>
           </form>
@@ -325,6 +321,7 @@ import { auth } from '@/services/apiClient';
 import { suggestAssessmentFollowUps } from '@/services/assessmentFollowUps';
 import {
   getAssessmentQuestions,
+  getServiceQuestions,
   type AssessmentFollowUp,
   type AssessmentLang
 } from '@/services/assessmentQuestionBank';
@@ -361,8 +358,9 @@ const copy = computed(() =>
         progressLabel: 'Progreso ng pagsusuri',
         stage0Title: 'Negosyo at mga layunin',
         qAssistanceTypes: 'Anong uri ng tulong mula sa DOST ang kailangan ninyo? (Piliin lahat ng angkop — kahit hindi makina)',
-        nonEquipNote: 'Pinili ninyo ang tulong na hindi makina (hal. lab testing, packaging, training, konsultasyon, patent/IP, o digital tools). Opsyonal lang ang mga detalye ng pabrika o kuryente sa ibaba.',
-        optionalSiteDrawer: 'Opsyonal: magdagdag ng detalye ng kagamitan, kuryente, o puwesto',
+        serviceDetailsTitle: 'Mga detalye ng serbisyo',
+        ipScopeNote: 'Banggitin lamang ang uri ng proteksiyong kailangan. Huwag ilagay ang kumpidensiyal na disenyo o pormula.',
+        missingServiceAnswer: 'Sagutin ang unang tanong para sa bawat napiling serbisyo.',
         nonEquipFollowUpHeading: 'Mga tanong para sa hinihiling ninyong tulong sa DOST',
         qProduct: 'Ano ang inyong pangunahing produkto o serbisyo?',
         phProduct: 'hal. Pinatuyong mangga (dried mango packs)',
@@ -449,8 +447,9 @@ const copy = computed(() =>
         progressLabel: 'Assessment progress',
         stage0Title: 'Business and goals',
         qAssistanceTypes: 'What kind of DOST support are you looking for? (Select all that apply — equipment or non-equipment)',
-        nonEquipNote: 'You selected non-equipment DOST support (such as lab testing, packaging, training, consultancy, patent/IP, or digital tools). Factory equipment, power, and space fields are optional below.',
-        optionalSiteDrawer: 'Optional: add current equipment, power, or site details',
+        serviceDetailsTitle: 'Service details',
+        ipScopeNote: 'Share the type of protection you need. Keep confidential designs and formulas private.',
+        missingServiceAnswer: 'Answer the first question for each selected service.',
         nonEquipFollowUpHeading: 'Questions for your requested DOST support',
         qProduct: 'What is your main product or service?',
         phProduct: 'e.g. Dried mango packs',
@@ -525,7 +524,9 @@ const copy = computed(() =>
 );
 
 const stepTitles = computed(() =>
-  lang.value === 'tl' ? ['Negosyo', 'Operasyon', 'Mga Tanong', 'Suriin'] : ['Business', 'Operations', 'Follow-ups', 'Review']
+  lang.value === 'tl'
+    ? ['Negosyo', needsPhysicalEquipment.value ? 'Operasyon' : 'Mga detalye', 'Mga Tanong', 'Suriin']
+    : ['Business', needsPhysicalEquipment.value ? 'Operations' : 'Service details', 'Follow-ups', 'Review']
 );
 
 const maturityLevels = computed(() =>
@@ -798,10 +799,23 @@ const industry = computed(() => profile.value?.industry?.trim() || 'Other');
 const needsPhysicalEquipment = computed(
   () => base.assistanceTypes.length === 0 || base.assistanceTypes.includes('equipment')
 );
+const skipFollowUps = computed(() => !needsPhysicalEquipment.value && !useDeepSeek.value);
+const visibleSteps = computed(() =>
+  stepTitles.value.map((title, index) => ({ title, index })).filter(({ index }) => index !== 2 || !skipFollowUps.value)
+);
+const needsDigitalDetails = computed(() => base.assistanceTypes.includes('digital-tools'));
+const serviceQuestionGroups = computed(() =>
+  assistanceOptions.value.filter((option) => base.assistanceTypes.some((kind) => kind === option.value) && option.value !== 'equipment')
+    .map((option) => ({ kind: option.value, label: option.label, questions: getServiceQuestions(option.value, lang.value) }))
+);
+const serviceQuestions = computed(() => serviceQuestionGroups.value.flatMap(({ questions }) => questions));
+
 const climateRelevant = computed(() => /agriculture|food processing|manufacturing|tourism/i.test(industry.value));
 const environment = computed(() => climateRelevant.value || showSiteConditions.value ? base.environmentalConditions : []);
 const guidedQuestions = computed(() =>
-  getAssessmentQuestions(industry.value, readiness.productionChallenges, lang.value, base.assistanceTypes)
+  needsPhysicalEquipment.value
+    ? getAssessmentQuestions(industry.value, readiness.productionChallenges, lang.value, ['equipment'])
+    : []
 );
 const capacity = computed<GuidedAssessment['capacity']>(() =>
   typeof base.capacityAmount === 'number' && base.capacityUnit && base.capacityPeriod
@@ -814,7 +828,7 @@ const budgetRange = computed(() => typeof base.budgetPhp !== 'number' ? readines
 const budgetLabel = computed(() => budgetOptions.value.find((option) => option.value === readiness.budgetRange)?.label);
 const answeredFollowUps = computed<GuidedAssessment['followUps']>(() =>
   [
-    ...guidedQuestions.value.map((item) => ({ ...item, origin: 'question-bank' as const })),
+    ...[...serviceQuestions.value, ...guidedQuestions.value].map((item) => ({ ...item, origin: 'question-bank' as const })),
     ...aiQuestions.value.map((item) => ({ ...item, origin: 'deepseek' as const }))
   ].filter((item) => followUpAnswers[item.id]?.trim()).map(({ id, question, origin }) =>
     ({ id, question, origin, answer: followUpAnswers[id].trim() })
@@ -823,18 +837,18 @@ const answeredFollowUps = computed<GuidedAssessment['followUps']>(() =>
 const draftGuided = computed<GuidedAssessment>(() => ({
   version: 1,
   ...(base.assistanceTypes.length ? { assistanceTypes: [...base.assistanceTypes] } : {}),
-  product: base.product,
-  process: base.process,
-  bottleneck: base.bottleneck,
-  equipment: base.equipment,
-  capacity: capacity.value,
-  availablePower: base.availablePower,
-  workspace: base.workspace,
-  environmentalConditions: [...environment.value],
-  budgetPhp: typeof base.budgetPhp === 'number' ? base.budgetPhp : null,
-  rawMaterialSupply: base.rawMaterialSupply || undefined,
-  wasteDisposalReady: base.wasteDisposalReady || undefined,
-  counterpartEquityReady: base.counterpartEquityReady || undefined,
+  product: needsPhysicalEquipment.value ? base.product : '',
+  process: needsPhysicalEquipment.value ? base.process : '',
+  bottleneck: needsPhysicalEquipment.value ? base.bottleneck : '',
+  equipment: needsPhysicalEquipment.value ? base.equipment : '',
+  capacity: needsPhysicalEquipment.value ? capacity.value : null,
+  availablePower: needsPhysicalEquipment.value ? base.availablePower : '',
+  workspace: needsPhysicalEquipment.value ? base.workspace : '',
+  environmentalConditions: needsPhysicalEquipment.value ? [...environment.value] : [],
+  budgetPhp: (needsPhysicalEquipment.value || needsDigitalDetails.value) && typeof base.budgetPhp === 'number' ? base.budgetPhp : null,
+  rawMaterialSupply: needsPhysicalEquipment.value ? base.rawMaterialSupply || undefined : undefined,
+  wasteDisposalReady: needsPhysicalEquipment.value ? base.wasteDisposalReady || undefined : undefined,
+  counterpartEquityReady: needsPhysicalEquipment.value ? base.counterpartEquityReady || undefined : undefined,
   followUps: answeredFollowUps.value
 }));
 
@@ -904,8 +918,9 @@ function restoreDraft(): void {
     if (typeof saved.showSiteConditions === 'boolean') showSiteConditions.value = saved.showSiteConditions;
     if (typeof saved.useDeepSeek === 'boolean') useDeepSeek.value = saved.useDeepSeek;
     if (typeof saved.stage === 'number' && saved.stage >= 0 && saved.stage <= 3) stage.value = saved.stage;
+    if (stage.value === 2 && skipFollowUps.value) stage.value = 3;
     if (typeof saved.maxVisitedStage === 'number') maxVisitedStage.value = Math.max(stage.value, saved.maxVisitedStage);
-    draftRestored.value = Boolean(base.product || base.process || base.bottleneck);
+    draftRestored.value = Boolean(base.product || base.process || base.bottleneck || base.assistanceTypes.length);
   } catch {
     // Ignore malformed draft payload.
   }
@@ -980,14 +995,18 @@ function retryFollowUps() {
 async function loadFollowUps() {
   const context = {
     industry: industry.value,
-    product: base.product,
-    process: base.process.slice(0, 200),
-    challenge: [base.bottleneck.slice(0, 115), environment.value.slice(0, 2).join(', '), base.availablePower].filter(Boolean).join('. ').slice(0, 200),
+    product: needsPhysicalEquipment.value ? base.product : industry.value,
+    process: draftGuided.value.process.slice(0, 200),
+    challenge: needsPhysicalEquipment.value
+      ? [base.bottleneck.slice(0, 115), environment.value.slice(0, 2).join(', '), base.availablePower].filter(Boolean).join('. ').slice(0, 200)
+      : serviceQuestions.value.filter((item) => !item.id.startsWith('assist-ip-')).map((item) => followUpAnswers[item.id]).filter(Boolean).join('. ').slice(0, 200),
     coveredQuestions: [
-      'Main product or service', 'Current process', 'Main bottleneck', 'Current equipment',
-      'Production or service volume', 'Available power', 'Space for equipment', 'Budget range',
+      ...(needsPhysicalEquipment.value
+        ? ['Main product or service', 'Current process', 'Main bottleneck', 'Current equipment', 'Production or service volume', 'Available power', 'Space for equipment', 'Budget range']
+        : []),
+      ...serviceQuestions.value.map((item) => item.question),
       ...guidedQuestions.value.map((item) => item.question)
-    ].map((question) => question.slice(0, 160)),
+    ].slice(0, 16).map((question) => question.slice(0, 160)),
     ...(base.assistanceTypes.length ? { assistanceTypes: [...base.assistanceTypes] } : {}),
     ...(lang.value === 'tl' ? { language: 'tl' as const } : {})
   };
@@ -1037,31 +1056,41 @@ async function moveTo(next: number) {
 
 async function advance() {
   if (saving.value || !profile.value) return;
-  if (stage.value === 0) {
+  if (stage.value === 0 || stage.value === 3) {
     triedStage0.value = true;
-    if (!base.product || !base.process || !base.bottleneck || (!readiness.productionChallenges.length && !base.assistanceTypes.length)) {
+    if (serviceQuestionGroups.value.some(({ questions }) => questions[0] && !followUpAnswers[questions[0].id]?.trim())) {
+      if (stage.value === 3) await moveTo(0);
+      error.value = copy.value.missingServiceAnswer;
+      return;
+    }
+    if (needsPhysicalEquipment.value && (!base.product || !base.process || !base.bottleneck || (!readiness.productionChallenges.length && !base.assistanceTypes.length))) {
+      if (stage.value === 3) await moveTo(0);
       error.value = copy.value.errStage0;
       return;
     }
   }
-  if (stage.value === 1) {
+  if (stage.value === 1 || stage.value === 3) {
     triedStage1.value = true;
     const anyCapacity = base.capacityAmount !== '' || base.capacityUnit || base.capacityPeriod;
-    if (anyCapacity && (!capacity.value || !Number.isFinite(capacity.value.amount) || capacity.value.amount < 0)) {
+    if (needsPhysicalEquipment.value && anyCapacity && (!capacity.value || !Number.isFinite(capacity.value.amount) || capacity.value.amount < 0)) {
+      if (stage.value === 3) await moveTo(1);
       error.value = copy.value.errCapacity;
       return;
     }
-    if (base.budgetPhp !== '' && (!Number.isInteger(base.budgetPhp) || base.budgetPhp < 0)) {
+    if ((needsPhysicalEquipment.value || needsDigitalDetails.value) && base.budgetPhp !== '' && (!Number.isInteger(base.budgetPhp) || base.budgetPhp < 0)) {
+      if (stage.value === 3) await moveTo(1);
       error.value = copy.value.errBudget;
       return;
     }
-    if (!readiness.digitalMaturity || digitalFields.value.some((field) => !readiness[field.key])) {
+    if ((needsPhysicalEquipment.value || needsDigitalDetails.value) &&
+      (!readiness.digitalMaturity || digitalFields.value.some((field) => !readiness[field.key]))) {
+      if (stage.value === 3) await moveTo(1);
       error.value = copy.value.errDigital;
       return;
     }
   }
   if (stage.value < 3) {
-    await moveTo(stage.value + 1);
+    await moveTo(stage.value === 1 && skipFollowUps.value ? 3 : stage.value + 1);
     return;
   }
 
@@ -1069,7 +1098,15 @@ async function advance() {
   error.value = '';
   try {
     await submitAssessment(
-      { ...readiness, budgetRange: budgetRange.value, guided: draftGuided.value },
+      {
+        ...readiness,
+        ...(!needsPhysicalEquipment.value ? { productionChallenges: [], goals: [] } : {}),
+        ...(!needsPhysicalEquipment.value && !needsDigitalDetails.value
+          ? { digitalMaturity: 0, inventoryManagement: '', accountingMethod: '', onlinePresence: '', connectivity: '' }
+          : {}),
+        budgetRange: needsPhysicalEquipment.value || needsDigitalDetails.value ? budgetRange.value : 'unknown',
+        guided: draftGuided.value
+      },
       profile.value.businessName, profile.value.industry
     );
     submitted = true;
@@ -1140,8 +1177,6 @@ label { display: grid; gap: 6px; min-width: 0; font-size: var(--mp-text-sm); fon
 .draft-reset { background: transparent; border: 1px solid var(--mp-accent); color: var(--mp-accent); border-radius: var(--mp-radius-md); padding: 6px 12px; min-height: 36px; font: inherit; font-size: var(--mp-text-sm); font-weight: 600; cursor: pointer; transition: background-color 160ms var(--mp-ease), color 160ms var(--mp-ease); }
 .draft-reset:hover { background: var(--mp-accent); color: #ffffff; }
 .non-equip-banner { margin: 0; padding: 12px 14px; border-radius: var(--mp-radius-md); border: 1px solid rgba(15, 76, 173, 0.24); border-left: 4px solid var(--mp-accent); background: var(--mp-glass-tint); color: var(--mp-ink); font-size: var(--mp-text-sm); line-height: 1.5; }
-.optional-equip-drawer { border: 1px solid var(--mp-border); border-radius: var(--mp-radius-md); padding: 10px 14px; background: var(--mp-surface-subtle); }
-.optional-equip-drawer summary { cursor: pointer; font-weight: 600; font-size: var(--mp-text-sm); color: var(--mp-accent); }
 .ai-fallback-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .ai-fallback-row p { margin: 0; }
 .step-jump { display: inline-flex; align-items: center; gap: 7px; border: 0; background: transparent; padding: 0; font: inherit; color: var(--mp-accent); cursor: pointer; text-align: left; }

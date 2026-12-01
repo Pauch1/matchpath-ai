@@ -43,6 +43,7 @@ npm-debug.log*
 .local-data/
 .impeccable/
 
-# HyperFrames local editor cache
+# HyperFrames local editor cache & demo renders
 /media/business-profile-guide/.hyperframes/
 /media/business-profile-guide/.thumbnails/
+/media/matchpath-judge-demo/

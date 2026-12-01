@@ -1,98 +1,94 @@
 <template>
   <div class="panel">
-    <p v-if="error" role="alert" class="err">{{ error }}</p>
-    <p v-if="msg" role="status" class="okmsg">{{ msg }}</p>
+    <header class="case-toolbar">
+      <p class="muted">Track referrals sent to receiving agencies and their assigned experts.</p>
+      <button type="button" class="btn ghost" @click="emit('open-queue')">Check routing in SETUP Approvals</button>
+    </header>
 
-    <div class="card">
-      <h4>Refer an MSME to a technical expert</h4>
-      <p class="muted">Creates a tracked case that the expert can update.</p>
-      <p v-if="!experts.length && !loading" class="muted">No expert accounts exist yet. An administrator can assign the Expert role in User Management.</p>
-      <div class="grid2">
-        <label>MSME assessment
-          <select v-model="form.assessmentId"><option value="">Select…</option>
-            <option v-for="a in assessments" :key="a.id" :value="a.id">{{ a.businessName }} · {{ a.overallScore }}%</option></select>
-        </label>
-        <label>Expert
-          <select v-model="form.expertUid"><option value="">Select…</option>
-            <option v-for="e in experts" :key="e.uid" :value="e.uid">{{ e.fullName }} · {{ e.organization }}</option></select>
-        </label>
-        <label>Case title<input v-model="form.title" class="f" placeholder="e.g. Packaging line assessment" /></label>
-        <label>Category<input v-model="form.category" class="f" placeholder="e.g. Food processing" /></label>
-      </div>
-      <div v-if="suggestedDirectory.length" class="cross-route-box">
-        <strong>Suggested cross-province DOST experts &amp; labs for {{ selectedAssessment?.industry }}</strong>
-        <ul>
-          <li v-for="entry in suggestedDirectory" :key="entry.id">
-            <b>{{ entry.name }}</b> · {{ entry.officeLevel || entry.type }} ({{ entry.province || entry.location }}) — {{ entry.expertise.slice(0, 3).join(', ') }}
-          </li>
-        </ul>
-      </div>
-      <label style="margin-top: 10px">Description<textarea v-model="form.description" rows="3" placeholder="What does the MSME need help with?" /></label>
-      <div class="row" style="margin-top: 10px"><button class="btn" :disabled="!canCreate || saving" @click="create">{{ saving ? 'Creating…' : 'Create referral' }}</button></div>
+    <workspace-skeleton v-if="loading" label="Loading assigned cases" :cards="2" />
+    <div v-else-if="error" class="card">
+      <p role="alert" class="err">{{ error }}</p>
+      <button type="button" class="btn ghost" @click="load">Try again</button>
     </div>
-
-    <workspace-skeleton v-if="loading" label="Loading cases" :cards="2" />
-    <div v-else-if="!cases.length" class="empty card">No cases yet.</div>
-    <div v-for="c in cases" :key="c.id" class="card">
-      <div class="row" style="justify-content: space-between"><h4>{{ c.title }}</h4>
-        <span class="chip" :class="c.status === 'resolved' ? 'green' : c.status === 'in-progress' ? 'amber' : ''">{{ c.status }}</span></div>
-      <p class="muted">{{ c.businessName }} · {{ c.category }} · Expert: {{ expertName(c.expertUid) }}</p>
-      <p>{{ c.description }}</p>
-      <p v-if="c.notes" class="muted"><b>Expert notes:</b> {{ c.notes }}</p>
-    </div>
+    <p v-else-if="!cases.length" class="empty card">No referrals have been assigned yet.</p>
+    <template v-else>
+      <label class="status-filter">
+        Referral status
+        <select v-model="statusFilter">
+          <option value="all">All statuses</option>
+          <option v-for="(label, status) in statusLabels" :key="status" :value="status">{{ label }}</option>
+        </select>
+      </label>
+      <p v-if="!visibleCases.length" class="empty card">No referrals match this status.</p>
+      <article v-for="item in visibleCases" :key="item.id" class="card">
+        <div class="row">
+          <h4>{{ item.title }}</h4>
+          <span class="chip" :class="item.status === 'resolved' ? 'green' : item.status === 'in-progress' ? 'amber' : ''">
+            {{ statusLabels[item.status] }}
+          </span>
+          <span v-if="item.routingSource === 'automatic'" class="chip">Automatically assigned</span>
+        </div>
+        <p class="muted">{{ item.businessName }} · {{ item.category }}</p>
+        <dl class="recipient">
+          <template v-if="item.routingAgency">
+            <dt>Receiving agency</dt><dd>{{ item.routingAgency }}</dd>
+          </template>
+          <dt>Assigned expert</dt><dd>{{ expertNames.get(item.expertUid) ?? 'Expert account unavailable' }}</dd>
+        </dl>
+        <p>{{ item.description }}</p>
+        <p v-if="item.notes" class="muted"><b>Expert notes:</b> {{ item.notes }}</p>
+      </article>
+    </template>
   </div>
 </template>
-<script setup lang="ts">
-import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
-import { computed, onMounted, reactive, ref } from 'vue';
-import { listDirectory } from '@/services/knowledgeService';
-import { createCase, listAssessments, listCases, listUsersByRole } from '@/services/staffService';
-import { asError } from '@/services/workspaceService';
-import type { UserProfile } from '@/types/auth';
-import type { AssessmentRecord, DirectoryEntry, ExpertCase } from '@/types/workspace';
 
-const cases = ref<ExpertCase[]>([]); const experts = ref<UserProfile[]>([]); const assessments = ref<AssessmentRecord[]>([]);
-const directory = ref<DirectoryEntry[]>([]);
-const loading = ref(true); const saving = ref(false); const error = ref(''); const msg = ref('');
-const form = reactive({ assessmentId: '', expertUid: '', title: '', category: '', description: '' });
-const canCreate = computed(() => form.assessmentId && form.expertUid && form.title.trim() && form.description.trim());
-const expertName = (uid: string) => experts.value.find((e) => e.uid === uid)?.fullName ?? 'Unknown';
-const selectedAssessment = computed(() => assessments.value.find((a) => a.id === form.assessmentId) ?? null);
-const suggestedDirectory = computed(() => {
-  const a = selectedAssessment.value;
-  if (!a) return [];
-  const terms = [a.industry, a.answers.guided?.product, a.answers.guided?.bottleneck].filter(Boolean).join(' ').toLowerCase();
-  return directory.value
-    .filter((d) => {
-      const hay = [d.name, d.department, d.organization, ...(d.expertise ?? [])].join(' ').toLowerCase();
-      return d.type === 'expert' || d.type === 'institution' || (terms && terms.split(/\W+/).some((w) => w.length > 3 && hay.includes(w)));
-    })
-    .slice(0, 3);
-});
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
+import { listCases, listUsersByRole } from '@/services/staffService';
+import { asError } from '@/services/workspaceService';
+import type { ExpertCase } from '@/types/workspace';
+
+const emit = defineEmits<{ (event: 'open-queue'): void }>();
+const cases = ref<ExpertCase[]>([]);
+const expertNames = ref(new Map<string, string>());
+const loading = ref(true);
+const error = ref('');
+const statusFilter = ref<ExpertCase['status'] | 'all'>('all');
+const statusLabels: Record<ExpertCase['status'], string> = {
+  pending: 'Pending',
+  'in-progress': 'In progress',
+  resolved: 'Resolved'
+};
+
+const visibleCases = computed(() =>
+  cases.value.filter((item) => statusFilter.value === 'all' || item.status === statusFilter.value)
+);
 
 async function load() {
+  loading.value = true;
+  error.value = '';
   try {
-    [cases.value, experts.value, assessments.value, directory.value] = await Promise.all([
-      listCases(), listUsersByRole('expert'), listAssessments(), listDirectory()
-    ]);
+    const [records, experts] = await Promise.all([listCases(), listUsersByRole('expert').catch(() => [])]);
+    cases.value = records;
+    expertNames.value = new Map(experts.map((expert) => [expert.uid, expert.fullName]));
+  } catch (err) {
+    error.value = asError(err);
+  } finally {
+    loading.value = false;
   }
-  catch (e) { error.value = asError(e); } finally { loading.value = false; }
 }
-async function create() {
-  const a = assessments.value.find((x) => x.id === form.assessmentId);
-  if (!a) return;
-  saving.value = true; error.value = ''; msg.value = '';
-  try {
-    await createCase({ businessName: a.businessName, ownerUid: a.ownerUid, expertUid: form.expertUid, assessmentId: a.id, title: form.title.trim(), description: form.description.trim(), category: form.category.trim() || 'General' });
-    Object.assign(form, { assessmentId: '', expertUid: '', title: '', category: '', description: '' });
-    msg.value = 'Referral created.';
-    cases.value = await listCases();
-  } catch (e) { error.value = asError(e); } finally { saving.value = false; }
-}
+
 onMounted(load);
 </script>
+
 <style scoped src="./panel.css"></style>
 <style scoped>
-.cross-route-box { margin-top: 12px; padding: 12px; border-radius: var(--mp-radius-md); background: var(--mp-glass-tint); border: 1px solid var(--mp-glass-border); font-size: var(--mp-text-sm); }
-.cross-route-box ul { margin: 6px 0 0 18px; padding: 0; display: grid; gap: 4px; color: var(--mp-ink); }
+.case-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.case-toolbar p, article h4 { margin: 0; }
+.status-filter { max-width: 250px; }
+.recipient { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; }
+.recipient dt { color: var(--mp-muted); }
+.recipient dd { margin: 0; overflow-wrap: anywhere; }
 </style>

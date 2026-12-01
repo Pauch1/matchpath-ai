@@ -91,7 +91,8 @@
             <sort-header label="Business" :direction="direction('business')" @sort="selectSort('business')" />
             <sort-header label="Province" :direction="direction('province')" @sort="selectSort('province')" />
             <th scope="col" role="columnheader">Stage</th>
-            <th scope="col" role="columnheader">Blocker / Next action</th>
+            <th scope="col" role="columnheader">Submitted</th>
+            <th scope="col" role="columnheader">Next action</th>
             <sort-header label="Requested" :direction="direction('amount')" @sort="selectSort('amount', 'descending')" numeric />
             <sort-header label="Last update" :direction="direction('updated')" @sort="selectSort('updated', 'descending')" />
             <th scope="col" role="columnheader">Review</th>
@@ -104,12 +105,12 @@
             role="row"
             class="queue-row"
             :class="{ selected: selectedAppId === row.app.id }"
-            @click="selectCase(row.app.id)"
           >
             <td role="cell">
               <span class="cell-label" aria-hidden="true">Business</span>
               <span class="cell-text" :title="row.app.businessName">
                 <b>{{ row.app.businessName }}</b>
+                <span v-if="selectedAppId === row.app.id" class="chip queue-selected-label">Selected</span>
                 <small class="row-sub"><span class="chip">{{ SERVICE_TRACKS[applicationTrack(row.app)].label }}</span> · {{ row.app.industry }}</small>
               </span>
             </td>
@@ -122,6 +123,14 @@
               <div>
                 <span class="chip" :class="stageTone(row.app.stage)">{{ applicationTrack(row.app) === 'setup-ifund' ? shortStageLabel(row.app.stage) : applicationStageLabel(row.app) }}</span>
               </div>
+            </td>
+            <td role="cell">
+              <span class="cell-label" aria-hidden="true">Requirements submitted</span>
+              <div v-if="row.checklist.totalRequired" class="queue-completion">
+                <strong>{{ row.checklist.percentReady }}%</strong>
+                <small>{{ row.checklist.submitted }} of {{ row.checklist.totalRequired }}</small>
+              </div>
+              <span v-else class="muted">No required items</span>
             </td>
             <td role="cell">
               <span class="cell-label" aria-hidden="true">Blocker</span>
@@ -144,10 +153,14 @@
                   type="button"
                   class="btn queue-open-btn"
                   :class="{ ghost: selectedAppId !== row.app.id }"
-                  @click.stop="selectCase(row.app.id, row.action.targetTab)"
+                  :aria-expanded="selectedAppId === row.app.id"
+                  @click="toggleCase(row.app.id, row.action.targetTab)"
                 >
-                  {{ selectedAppId === row.app.id ? 'Selected' : 'Open' }}
+                  {{ selectedAppId === row.app.id ? 'Close case' : 'Open case' }}
                 </button>
+                <a v-if="row.proposalPdf" class="queue-proposal-link" :href="proofHref(row.proposalPdf)" target="_blank" rel="noopener noreferrer">
+                  Proposal PDF
+                </a>
               </div>
             </td>
           </tr>
@@ -356,16 +369,16 @@
             <h4 id="proposal-overview-heading">DOST SETUP Project Proposal (Official Form 001)</h4>
             <div class="row">
               <a
-                v-if="selectedApp.proposal?.executiveSummary"
+                v-if="selectedRow?.proposalPdf"
                 class="btn ghost"
-                :href="proofHref(`/api/applications/${encodeURIComponent(selectedApp.id)}/proposal/pdf`)"
+                :href="proofHref(selectedRow.proposalPdf)"
                 target="_blank"
                 rel="noopener"
               >
-                Download Form 001 PDF
+                Open proposal PDF
               </a>
-              <span class="chip" :class="selectedApp.proposal?.executiveSummary ? 'green' : 'amber'">
-                {{ selectedApp.proposal?.executiveSummary ? 'Draft attached' : 'Not yet drafted' }}
+              <span class="chip" :class="selectedRow?.proposalPdf ? 'green' : 'amber'">
+                {{ selectedRow?.proposalPdf ? 'PDF available' : 'No proposal PDF yet' }}
               </span>
             </div>
           </div>
@@ -963,6 +976,8 @@ const enrichedApps = computed(() =>
   apps.value.map((app) => ({
     app,
     province: app.province || provinceByOwner.value[app.ownerUid] || 'MIMAROPA',
+    checklist: checklistProgress(app.documents),
+    proposalPdf: resolveProposalPdf(app),
     action: summarizeCaseAction(app)
   }))
 );
@@ -1028,7 +1043,7 @@ const sortedApps = computed(() =>
 );
 
 const selectedRow = computed(
-  () => sortedApps.value.find((row) => row.app.id === selectedAppId.value) ?? sortedApps.value[0] ?? null
+  () => sortedApps.value.find((row) => row.app.id === selectedAppId.value) ?? null
 );
 const selectedApp = computed(() => selectedRow.value?.app ?? null);
 const selectedProvince = computed(() => selectedRow.value?.province ?? 'MIMAROPA');
@@ -1079,9 +1094,21 @@ const formatDateTime = (iso: string) => {
     : d.toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 };
 
+function resolveProposalPdf(app: SetupApplication): string {
+  if (applicationTrack(app) !== 'setup-ifund') return '';
+  const attachment = app.documents.find((doc) => doc.key === 'project-proposal');
+  if (attachment?.fileUrl?.startsWith('/api/uploads/') && (attachment.fileMime === 'application/pdf' || attachment.fileName?.toLowerCase().endsWith('.pdf'))) {
+    return attachment.fileUrl;
+  }
+  return app.proposal?.executiveSummary
+    ? '/api/applications/' + encodeURIComponent(app.id) + '/proposal/pdf?inline=1'
+    : '';
+}
+
 function proofHref(url: string): string {
   const token = getSessionToken();
-  return token ? `${url}?token=${encodeURIComponent(token)}` : url;
+  const separator = url.includes('?') ? '&' : '?';
+  return token ? `${url}${separator}token=${encodeURIComponent(token)}` : url;
 }
 
 function isImageProof(doc: SetupDocumentItem): boolean {
@@ -1150,10 +1177,14 @@ function replaceApp(updated: SetupApplication, refreshDraft = false) {
   emit('updated');
 }
 
-function selectCase(appId: string, tab?: CaseDetailTab) {
+function toggleCase(appId: string, tab: CaseDetailTab) {
+  if (selectedAppId.value === appId) {
+    selectedAppId.value = '';
+    return;
+  }
   selectedAppId.value = appId;
   previewDocKey.value = '';
-  if (tab) activeTab.value = tab;
+  activeTab.value = tab;
   void nextTick(() => {
     detailSectionEl.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
@@ -1195,8 +1226,7 @@ async function load() {
     });
     if (props.initialAppId && appList.some((a) => a.id === props.initialAppId)) {
       selectedAppId.value = props.initialAppId;
-    } else if (!selectedAppId.value && appList.length) {
-      selectedAppId.value = appList[0].id;
+
     }
   } catch (e) {
     error.value = asError(e);
@@ -1459,8 +1489,51 @@ onUnmounted(() => clearInterval(screeningTimer));
   padding: 0 !important;
 }
 
-.queue-table {
-  table-layout: auto !important;
+.panel .queue-table { table-layout: fixed; }
+.panel .queue-table th:nth-child(1) { width: 18%; }
+.panel .queue-table th:nth-child(2) { width: 10%; }
+.panel .queue-table th:nth-child(3) { width: 10%; }
+.panel .queue-table th:nth-child(4) { width: 9%; }
+.panel .queue-table th:nth-child(5) { width: 24%; }
+.panel .queue-table th:nth-child(6) { width: 9%; }
+.panel .queue-table th:nth-child(7) { width: 10%; }
+.panel .queue-table th:nth-child(8) { width: 10%; }
+
+.queue-table :is(td, th) {
+  overflow-wrap: anywhere;
+}
+.panel .queue-table td:nth-child(3) .chip { white-space: normal; }
+.queue-proposal-link {
+  display: block;
+  width: fit-content;
+  margin-top: 6px;
+  color: var(--mp-accent);
+  font-size: 0.8rem;
+  text-decoration: underline;
+}
+
+@container (max-width: 820px) {
+  .panel .queue-table, .panel .queue-table tbody { display: grid; gap: 10px; }
+  .panel .queue-table thead tr { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .panel .queue-table thead th:nth-child(n) { width: auto; }
+  .panel .queue-table thead th:not(.sort-header) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .panel .queue-table tbody tr {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+    border: 1px solid var(--mp-border);
+    border-radius: var(--mp-radius-lg);
+    padding: 10px 12px;
+  }
+  .panel .queue-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 10px;
+    padding: 4px 0;
+    border: 0;
+  }
+  .panel .queue-table .cell-label { display: inline; text-align: left; color: var(--mp-muted); }
+  .panel .queue-table .cell-text { white-space: normal; }
 }
 
 .queue-table th {
@@ -1478,12 +1551,16 @@ onUnmounted(() => clearInterval(screeningTimer));
 }
 
 .queue-row {
-  cursor: pointer;
   transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .queue-row:hover {
   background: var(--mp-surface-subtle);
+}
+
+.queue-selected-label {
+  margin-inline-start: 6px;
+  vertical-align: middle;
 }
 
 .queue-row.selected {
@@ -1494,6 +1571,15 @@ onUnmounted(() => clearInterval(screeningTimer));
   display: block;
   margin-top: 2px;
   font-size: 0.78rem;
+}
+
+.queue-completion {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.queue-completion small {
+  color: var(--mp-muted);
 }
 
 .blocker-text {

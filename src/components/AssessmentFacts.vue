@@ -4,15 +4,15 @@
       <dt>{{ t.assistanceTypes }}</dt>
       <dd>{{ assessment.assistanceTypes.map(assistanceLabel).join(', ') }}</dd>
     </div>
-    <div>
+    <div v-if="assessment.product">
       <dt>{{ t.product }}</dt>
       <dd>{{ assessment.product }}</dd>
     </div>
-    <div>
+    <div v-if="assessment.process">
       <dt>{{ t.process }}</dt>
       <dd>{{ assessment.process }}</dd>
     </div>
-    <div>
+    <div v-if="assessment.bottleneck">
       <dt>{{ t.bottleneck }}</dt>
       <dd>{{ assessment.bottleneck }}</dd>
     </div>
@@ -24,7 +24,7 @@
       <dt>{{ t.capacity }}</dt>
       <dd>{{ assessment.capacity.amount }} {{ assessment.capacity.unit }} {{ t.per }} {{ periodLabel(assessment.capacity.period) }}</dd>
     </div>
-    <div>
+    <div v-if="assessment.availablePower || assessment.workspace">
       <dt>{{ t.powerAndSpace }}</dt>
       <dd>{{ powerLabel(assessment.availablePower) }} · {{ spaceLabel(assessment.workspace) }}</dd>
     </div>
@@ -32,7 +32,7 @@
       <dt>{{ t.siteConditions }}</dt>
       <dd>{{ assessment.environmentalConditions.map(conditionLabel).join(', ') }}</dd>
     </div>
-    <div>
+    <div v-if="assessment.budgetPhp !== null || !assessment.assistanceTypes?.length || assessment.assistanceTypes.includes('equipment') || assessment.assistanceTypes.includes('digital-tools')">
       <dt>{{ t.budget }}</dt>
       <dd>{{ budget }}</dd>
     </div>

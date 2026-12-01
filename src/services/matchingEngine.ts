@@ -1,5 +1,6 @@
 import type {
   AssessmentAnswers,
+  AssistanceNeedType,
   BudgetFit,
   Feasibility,
   PathwayStep,
@@ -561,10 +562,26 @@ export type MatchResult = Omit<
   'id' | 'ownerUid' | 'assessmentId' | 'createdAt' | 'reviewStatus'
 >;
 
+const catalogByAssistance: Record<AssistanceNeedType, readonly string[]> = {
+  equipment: ['cabinet-dryer', 'vacuum-packaging', 'food-mill', 'laser-signage-unit'],
+  'patent-ip': ['patent-ip-tapi'],
+  'lab-testing': ['rstl-lab-testing'],
+  packaging: ['packaging-labeling'],
+  'training-food-safety': ['food-safety-training'],
+  consultancy: ['technical-consultancy'],
+  'digital-tools': ['ecommerce', 'digital-skills', 'inventory', 'bookkeeping', 'online-presence', 'data-insights', 'cyber-backup', 'pos-system']
+};
+
+export function recommendationMatchesAssistance(techId: string, needs?: readonly AssistanceNeedType[]): boolean {
+  return !needs?.length || needs.some((need) => Object.hasOwn(catalogByAssistance, need) && catalogByAssistance[need].includes(techId));
+}
+
 export function matchTechnologies(answers: AssessmentAnswers, industry = ''): MatchResult[] {
   const results: MatchResult[] = [];
 
+  const requested = answers.guided?.assistanceTypes;
   for (const item of CATALOG) {
+    if (!recommendationMatchesAssistance(item.id, requested)) continue;
     const need = item.need(answers);
     if (need.score <= 0) continue;
 
@@ -666,7 +683,7 @@ export function matchTechnologies(answers: AssessmentAnswers, industry = ''): Ma
     });
   }
 
-  if (results.length === 0) {
+  if (results.length === 0 && !requested?.length) {
     const fallback = CATALOG.find((c) => c.id === 'cyber-backup')!;
     return [
           {
@@ -685,7 +702,11 @@ export function matchTechnologies(answers: AssessmentAnswers, industry = ''): Ma
         ];
   }
 
-  return results.sort((x, y) => y.fitScore - x.fitScore).slice(0, 8);
+  const ranked = results.sort((x, y) => y.fitScore - x.fitScore);
+  const primaryMatches = new Set((requested ?? []).map((track) => ranked.find((item) =>
+    Object.hasOwn(catalogByAssistance, track) && catalogByAssistance[track].includes(item.techId)
+  )?.techId));
+  return [...ranked.filter((item) => primaryMatches.has(item.techId)), ...ranked.filter((item) => !primaryMatches.has(item.techId))].slice(0, 8).sort((x, y) => y.fitScore - x.fitScore);
 }
 
 export function overallReadiness(a: AssessmentAnswers): number {

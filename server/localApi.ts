@@ -8,7 +8,7 @@ import {
   REFERRAL_TIERS,
   TECHNICAL_DOMAINS
 } from '../src/services/marketScoping.ts';
-import { matchTechnologies, overallReadiness } from '../src/services/matchingEngine.ts';
+import { matchTechnologies, overallReadiness, recommendationMatchesAssistance } from '../src/services/matchingEngine.ts';
 import type { AccountStatus, UserRole } from '../src/types/auth';
 import type {
   AssessmentAnswers,
@@ -33,6 +33,7 @@ import type {
 
 import { screenSetupApplication } from './approvalScreening.ts';
 import { createAssessmentFollowUpsHandler, createAssistantHandler } from './assistant.ts';
+import { isReferralPathway } from './automaticReferral.ts';
 import { sendCaseStatusEmail, type CaseEmailConfig } from './caseEmail.ts';
 import { runDostDecisionChat } from './dostDecisionChat.ts';
 import { LocalStore, StoreError, type SafeUser } from './localStore.ts';
@@ -191,6 +192,7 @@ export function createLocalApiHandler(config: LocalApiConfig = {}): (request: Re
         }
         app = store.getApplication(appId);
       }
+      if (app?.screening?.status === 'complete') store.automaticReferralStatus(app, true);
     }).finally(() => activeScreenings.delete(appId));
     activeScreenings.set(appId, task);
     screeningTail = task.catch(() => {});
@@ -200,6 +202,12 @@ export function createLocalApiHandler(config: LocalApiConfig = {}): (request: Re
   function queueScreening(appId: string): void {
     store.queueApplicationScreening(appId);
     void processScreening(appId).catch((error) => console.error('Unable to persist SETUP screening', error));
+  }
+
+  function retryAutomaticReferrals(): void {
+    for (const app of store.listAllApplications()) {
+      if (app.aiScreening && app.screening?.status !== 'queued') store.automaticReferralStatus(app, true);
+    }
   }
 
   return async (request: Request): Promise<Response> => {
@@ -388,14 +396,15 @@ export function createLocalApiHandler(config: LocalApiConfig = {}): (request: Re
         if (method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 });
         const body = await readJsonBody(request);
         const assessmentId = asString(body.assessmentId);
-        const answers = body.answers as AssessmentAnswers | undefined;
+        const requestedAnswers = body.answers as AssessmentAnswers | undefined;
         const businessProfile = store.getBusinessProfile(user.uid);
         const industry = asString(body.industry) || businessProfile?.industry || '';
-        if (!assessmentId || !answers || typeof answers !== 'object') {
+        if (!assessmentId || !requestedAnswers || typeof requestedAnswers !== 'object') {
           throw new StoreError(400, 'validation/invalid-input', 'Assessment ID and answers are required.');
         }
+        const answers = store.getAssessmentById(assessmentId)?.answers ?? requestedAnswers;
         const matches = matchTechnologies(answers, industry).map((m) =>
-          m.costMin >= 8000
+          m.costMin >= 8000 && (!answers.guided?.assistanceTypes?.length || recommendationMatchesAssistance(m.techId, ['equipment']))
             ? {
                 ...m,
                 setupEstimate: estimateSetupRefund(
@@ -824,6 +833,8 @@ export function createLocalApiHandler(config: LocalApiConfig = {}): (request: Re
           }
           if (app.screening?.status === 'queued') {
             void processScreening(app.id).catch((error) => console.error('Unable to resume SETUP screening', error));
+          } else if (app.aiScreening) {
+            store.automaticReferralStatus(app, true);
           }
         }
         return Response.json({ applications });
@@ -1010,9 +1021,11 @@ export function createLocalApiHandler(config: LocalApiConfig = {}): (request: Re
       if (appReferralMatch) {
         requireStaff(user);
         const appId = decodeURIComponent(appReferralMatch[1]);
-        if (!store.getApplication(appId)) throw new StoreError(404, 'application/not-found', 'SETUP application not found.');
+        const application = store.getApplication(appId);
+        if (!application) throw new StoreError(404, 'application/not-found', 'SETUP application not found.');
         if (method === 'GET') {
           return Response.json({
+            automatic: store.automaticReferralStatus(application),
             referrals: store.listAllCases().filter((entry) => entry.applicationId === appId),
             recipients: store.listUsers('expert').filter((entry) => entry.status === 'active')
           });
@@ -1020,7 +1033,7 @@ export function createLocalApiHandler(config: LocalApiConfig = {}): (request: Re
         if (method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 });
         const body = await readJsonBody(request);
         const pathway = asString(body.pathway);
-        if (!['Technology upgrading', 'Training', 'Technical consultation', 'Laboratory testing', 'IP assistance', 'Packaging', 'oneStore.ph'].includes(pathway)) {
+        if (!isReferralPathway(pathway)) {
           throw new StoreError(400, 'case/invalid-pathway', 'Choose a supported referral pathway.');
         }
         const referral = store.referApplication(user, appId, asString(body.recipientUid), pathway, asStringArray(body.sharedKeys));
@@ -1141,6 +1154,7 @@ export function createLocalApiHandler(config: LocalApiConfig = {}): (request: Re
           throw new StoreError(400, 'validation/invalid-access', 'Valid role and status are required.');
         }
         const updated = store.updateUserAccess(user.uid, targetUid, role, status);
+        if (role === 'expert' && status === 'active') retryAutomaticReferrals();
         return Response.json({ user: updated });
       }
 
@@ -1163,6 +1177,7 @@ export function createLocalApiHandler(config: LocalApiConfig = {}): (request: Re
             throw new StoreError(400, 'validation/invalid-directory', 'Please complete all directory fields.');
           }
           const entry = store.addDirectoryEntry({ type, name, organization, expertise, location, contact, verified });
+          if (entry.verified) retryAutomaticReferrals();
           return Response.json({ entry }, { status: 201 });
         }
         return Response.json({ error: 'Method not allowed' }, { status: 405 });

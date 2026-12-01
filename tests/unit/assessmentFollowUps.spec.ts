@@ -47,6 +47,22 @@ describe('adaptive assessment question endpoint', () => {
     await expect(offline.json()).resolves.toEqual({ questions: [] });
   });
 
+  it('drops unrelated AI topics for patent-only requests', async () => {
+    const store = new LocalStore({ inMemory: true });
+    const patentQuestion = {
+      topic: 'ip',
+      question: 'Which kind of IP protection are you looking for?',
+      reason: 'Helps identify the appropriate IP referral.'
+    };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(provider(JSON.stringify({ questions: [validQuestion, patentQuestion] })));
+    const handle = createAssessmentFollowUpsHandler({ store, apiKey: 'provider-fixture', fetcher });
+
+    const response = await handle(request({ ...assessment, assistanceTypes: ['patent-ip'] }, store.signToken('user-msme')));
+    expect(response.status).toBe(200);
+    const { questions } = await response.json();
+    expect(questions.map((item: { question: string }) => item.question)).toEqual([patentQuestion.question]);
+  });
+
   it('sends business-only context and exposes only stable, validated questions', async () => {
     const store = new LocalStore({ inMemory: true });
     const msmeToken = store.signToken('user-msme');

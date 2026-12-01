@@ -436,9 +436,13 @@ const TRACK_BY_NEED: Record<AssistanceNeedType, ServiceTrack> = {
   'digital-tools': 'onestore-digital'
 };
 
+export function selectedServiceTracks(needs?: readonly AssistanceNeedType[]): ServiceTrack[] {
+  return [...new Set((needs ?? []).filter((need) => Object.hasOwn(TRACK_BY_NEED, need)).map((need) => TRACK_BY_NEED[need]))];
+}
+
 export function inferServiceTrack(needs?: readonly AssistanceNeedType[]): ServiceTrack {
   if (needs?.includes('equipment')) return 'setup-ifund';
-  return needs?.map((need) => TRACK_BY_NEED[need]).find((track) => Object.hasOwn(SERVICE_TRACKS, track)) ?? 'setup-ifund';
+  return selectedServiceTracks(needs)[0] ?? 'setup-ifund';
 }
 
 export function applicationTrack(app: Pick<SetupApplication, 'serviceTrack'>): ServiceTrack {

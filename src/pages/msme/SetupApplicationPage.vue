@@ -221,30 +221,37 @@
             </div>
           </section>
 
-          <!-- Pipeline Stepper (7 stages for SETUP iFund, 5 service stages for non-funding tracks) -->
-          <section class="mp-detail" aria-labelledby="pipeline-heading">
-            <div class="sec-head">
-              <h2 id="pipeline-heading">{{ isSetupTrack ? 'Approval pipeline stages' : 'Service fulfillment stages' }}</h2>
-              <span class="mp-pill" :class="stagePillTone(app.stage)">{{ activeStageLabel(app.stage) }}</span>
-            </div>
-            <ol class="pipeline-steps">
-              <li
-                v-for="(meta, idx) in activeStageMeta"
-                :key="meta.stage"
-                :class="{
-                  done: isStagePassed(meta.stage),
-                  current: app.stage === meta.stage
-                }"
-                :aria-current="app.stage === meta.stage ? 'step' : undefined"
-              >
-                <div class="step-top">
-                  <span class="step-num">{{ idx + 1 }}</span>
-                  <small>{{ meta.timeline }}</small>
-                </div>
-                <strong>{{ meta.label }}</strong>
-                <p>{{ meta.description }}</p>
-              </li>
-            </ol>
+          <section v-if="isSetupTrack" class="mp-detail next-action" aria-labelledby="next-action-heading">
+            <h2 id="next-action-heading">Next action</h2>
+            <p>{{ setupNextAction }}</p>
+          </section>
+
+          <section class="mp-detail" aria-label="Application stages">
+            <component :is="isSetupTrack ? 'details' : 'div'" :key="app.id" class="pipeline-disclosure">
+              <summary v-if="isSetupTrack">View all SETUP stages</summary>
+              <div v-else class="sec-head">
+                <h2>Service fulfillment stages</h2>
+                <span class="mp-pill" :class="stagePillTone(app.stage)">{{ activeStageLabel(app.stage) }}</span>
+              </div>
+              <ol class="pipeline-steps">
+                <li
+                  v-for="(meta, idx) in activeStageMeta"
+                  :key="meta.stage"
+                  :class="{
+                    done: isStagePassed(meta.stage),
+                    current: app.stage === meta.stage
+                  }"
+                  :aria-current="app.stage === meta.stage ? 'step' : undefined"
+                >
+                  <div class="step-top">
+                    <span class="step-num">{{ idx + 1 }}</span>
+                    <small>{{ meta.timeline }}</small>
+                  </div>
+                  <strong>{{ meta.label }}</strong>
+                  <p>{{ meta.description }}</p>
+                </li>
+              </ol>
+            </component>
             <div v-if="app.stage === 'returned' || app.stage === 'disapproved'" class="return-alert" role="status">
               <template v-if="app.stage === 'returned' && app.returnDetails">
                 <strong>{{ isSetupTrack ? 'Returned for revision' : 'Additional information requested' }} — action needed by {{ app.returnDetails.nextActor }}:</strong>
@@ -735,6 +742,28 @@ const screeningStatusLabel = computed(() => {
 });
 
 const progress = computed(() => (app.value ? checklistProgress(app.value.documents) : checklistProgress([])));
+const setupNextAction = computed(() => {
+  const application = app.value;
+  if (!application) return '';
+  const { stage, returnDetails } = application;
+  if (stage === 'returned') {
+    if (!returnDetails) return 'Review the DOST note below for the requested changes.';
+    return returnDetails.nextActor === 'MSME'
+      ? returnDetails.correctionNeeded
+      : 'Waiting for ' + returnDetails.nextActor + ' to address the requested changes.';
+  }
+  if (stage === 'disapproved') return 'Review the decision note below for guidance from DOST.';
+  if (stage === 'approval') return 'Wait for DOST to record the funding decision.';
+  if (stage === 'moa-pdc') return 'Coordinate with your PSTO to complete the agreement and refund documents.';
+  if (stage === 'monitoring') return 'Follow the implementation and repayment schedule agreed with DOST.';
+
+  const missing = progress.value.totalRequired - progress.value.submitted;
+  if (stage !== 'tna' && missing > 0) {
+    return 'Check the requirements below and submit the ' + missing + (missing === 1 ? ' missing document.' : ' missing documents.');
+  }
+  if (stage === 'tna') return 'Coordinate with your PSTO to schedule or complete the on-site assessment.';
+  return 'Wait for DOST to review your documents. Check the tracker for any requested changes.';
+});
 const refundEst = computed(() =>
   estimateSetupRefund(
     app.value?.approvedAmount ?? app.value?.requestedAmount ?? 0,
@@ -1083,6 +1112,11 @@ onIonViewWillEnter(load);
 .sec-head h2 { margin: 0; font-size: var(--mp-text-heading); }
 .muted-sub { margin: 4px 0 0; color: var(--mp-muted); font-size: var(--mp-text-sm); }
 .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+
+.next-action h2 { margin: 0 0 4px; }
+.next-action p { margin: 0; color: var(--mp-muted); }
+.pipeline-disclosure > summary { cursor: pointer; font-weight: 650; color: var(--mp-accent); }
+.pipeline-disclosure[open] > summary { margin-bottom: 12px; }
 
 .pipeline-steps {
   list-style: none; padding: 0; margin: 0;

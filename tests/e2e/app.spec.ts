@@ -116,13 +116,27 @@ for (const width of [390, 1440]) {
       await expect(page.getByRole('heading', { name: 'Good day, Test!' })).toBeVisible();
       for (const [label, content] of [
         ['User Management', 'Demo Organization'], ['MSME Management', 'Morning Harvest'],
-        ['Assessments', 'Morning Harvest'], ['Assigned Cases', 'Drying process consultation'],
+        ['Assessments', 'Morning Harvest'], ['Technology Recommendations', 'Cabinet dryer'], ['Assigned Cases', 'Drying process consultation'],
         ['My Profile', 'member@example.test']
       ]) {
         if (width < 850) await page.getByRole('button', { name: 'Toggle workspace navigation' }).click();
         await page.locator('#staff-navigation').getByRole('button', { name: label, exact: true }).click();
         await expect(page.getByText(content, { exact: true }).first()).toBeVisible();
         await expectNoPageOverflow(page);
+        if (label === 'Technology Recommendations') {
+          await page.getByText('View assessment evidence and fit', { exact: true }).first().click();
+          for (const detail of ['Drying consistency', 'Consistent drying', 'Less product waste', 'Verify the electrical supply']) {
+            await expect(page.getByText(detail, { exact: true })).toBeVisible();
+          }
+          await expectNoPageOverflow(page);
+        }
+        if (label === 'Assigned Cases') {
+          await expect(page.getByRole('button', { name: 'Create referral', exact: true })).toHaveCount(0);
+          await page.getByLabel('Referral status').selectOption('resolved');
+          await expect(page.getByText('No referrals match this status.')).toBeVisible();
+          await page.getByRole('button', { name: 'Check routing in SETUP Approvals' }).click();
+          await expect(page.getByRole('table', { name: 'SETUP applications work queue' })).toBeVisible();
+        }
         if (label === 'Assessments') {
           await page.getByRole('button', { name: 'View', exact: true }).click();
           await expect(page.getByRole('heading', { name: 'Morning Harvest assessment details' })).toBeVisible();
@@ -186,25 +200,55 @@ test('MSME SETUP application checklist and DOST AI pre-screening pipeline work e
   await useWorkspaceFixture(page, 'msme');
   await page.goto('/msme/setup-application');
   await expect(page.getByRole('heading', { name: 'DOST SETUP application & requirements' })).toBeVisible();
+  const overview = page.getByRole('region', { name: 'Application overview' });
+  await expect(overview.getByRole('heading')).toContainText('RTEC');
+  await expect(overview).toContainText('Docs submitted');
+  await expect(page.getByRole('region', { name: 'Next action' })).toContainText('1 missing document');
+  const stages = page.locator('details').filter({ hasText: 'View all SETUP stages' });
+  await expect(stages.locator('.pipeline-steps')).toBeHidden();
+  await stages.getByText('View all SETUP stages', { exact: true }).click();
+  await expect(stages.locator('.pipeline-steps > li')).toHaveCount(7);
+  await expect(stages.locator('.pipeline-steps')).toBeVisible();
+  await stages.getByText('View all SETUP stages', { exact: true }).click();
+  await expect(stages.locator('.pipeline-steps')).toBeHidden();
   await expect(page.getByText('SETUP documentary requirements checklist')).toBeVisible();
   await page.getByRole('button', { name: 'Mark submitted' }).first().click();
   await expectNoPageOverflow(page);
 
   await useWorkspaceFixture(page, 'dost');
   await page.goto('/dost/dashboard');
-  await expect(page.getByText('Needs my review')).toBeVisible();
-  await expect(page.getByText('Waiting on MSME')).toBeVisible();
-  await expect(page.getByText('Ready for endorsement')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Actionable SETUP queues' })).toHaveCount(0);
   await page.getByRole('button', { name: /SETUP apps in pipeline/i }).click();
   await expect(page.getByRole('table', { name: 'SETUP applications work queue' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ask about this case' })).toHaveCount(0);
+  const queue = page.getByRole('table', { name: 'SETUP applications work queue' });
+  for (const width of [718, 816, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(queue.getByText('67%', { exact: true })).toBeVisible();
+    await expect(queue.getByText('2 of 3', { exact: true })).toBeVisible();
+    await expect(queue.getByRole('link', { name: 'Proposal PDF' })).toHaveAttribute('href', /\/api\/applications\/app-1\/proposal\/pdf\?inline=1(?:&token=.+)?$/);
+    const queueOverflow = await queue.evaluate((table) => {
+      const wrapper = table.parentElement!;
+      return wrapper.scrollWidth - wrapper.clientWidth;
+    });
+    expect(queueOverflow).toBeLessThanOrEqual(1);
+    await expectNoPageOverflow(page);
+  }
+  await queue.getByRole('button', { name: 'Open case', exact: true }).first().click();
   await expect(page.getByRole('button', { name: 'Ask about this case' })).toBeVisible();
+  await expect(queue.getByText('Selected', { exact: true })).toBeVisible();
+  await queue.getByRole('button', { name: 'Close case', exact: true }).click();
+  await expect(queue.getByText('Selected', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ask about this case' })).toHaveCount(0);
+  await queue.getByRole('button', { name: 'Open case', exact: true }).first().click();
   await expect(page.getByRole('button', { name: 'Run AI Pre-Screening' })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Requirements match' })).toContainText('67/100');
-  await page.getByRole('button', { name: 'Prepare referral' }).click();
-  await page.getByLabel('Referral pathway', { exact: true }).selectOption('Training');
-  await page.getByLabel('Receiving account').selectOption('receiver-1');
-  await page.getByRole('button', { name: 'Send referral' }).click();
-  await expect(page.getByText('Referral sent to the receiving account.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Requirements match' })).toContainText(/of.*submitted/);
+  await page.getByRole('tab', { name: /RTEC Review/i }).click();
+  await expect(page.getByRole('button', { name: 'Prepare referral' })).toHaveCount(0);
+  const referral = page.getByRole('region', { name: 'Pathway referrals' });
+  await expect(referral).toContainText('Training · DOST PSTO');
+  await expect(referral.getByRole('status')).toHaveText('Assigned to Training Coordinator.');
+  await expect(referral.getByRole('button', { name: 'Send referral' })).toHaveCount(0);
   const note = page.getByPlaceholder('Summary of site validation, RTEC decision, or next required action');
   await note.fill('Check the installation site before forwarding.');
   await expect(page.getByText('Unsaved RTEC draft')).toBeVisible();
@@ -251,7 +295,10 @@ test('DOST can filter and review a training-only request without funding fields'
     await page.locator('summary').filter({ hasText: 'Filters' }).click();
     await page.locator('.mobile-filter-body select').first().selectOption('training');
   }
-  await expect(page.getByRole('table', { name: 'SETUP applications work queue' })).toContainText('Training');
+  const trainingQueue = page.getByRole('table', { name: 'SETUP applications work queue' });
+  await expect(trainingQueue).toContainText('Training');
+  await expect(trainingQueue.getByRole('link', { name: 'Proposal PDF' })).toHaveCount(0);
+  await trainingQueue.getByRole('button', { name: 'Open case', exact: true }).first().click();
   await page.getByRole('tab', { name: /Service Decision/i }).click();
   await expect(page.getByRole('heading', { name: 'Referral / Service Fulfillment' })).toBeVisible();
   await expect(page.getByText('PSTO Training').first()).toBeVisible();
@@ -284,7 +331,10 @@ test('MSME market scoping, floating side Chatbot, and DOST Decision Chatbot work
   await useWorkspaceFixture(page, 'dost');
   await page.goto('/dost/dashboard');
   await expect(page.getByRole('heading', { name: 'Common Technology Gaps & Potential Beneficiaries' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Event-Driven Assistance Program Calls' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Program Calls', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Toggle workspace navigation' }).click();
+  await page.locator('#staff-navigation').getByRole('button', { name: 'Program Calls', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Program Calls', exact: true })).toBeVisible();
   // Preview program call audience before publishing
   await page.getByText('Publish new assistance call').click();
   await page.getByRole('button', { name: 'Preview matched businesses' }).click();
@@ -364,5 +414,42 @@ test('MSME assessment switches between English and Tagalog while preserving cano
       product: 'Pinatuyong mangga',
       environmentalConditions: ['High humidity']
     }
+  });
+});
+
+test('patent intake asks only about selected services and saves pathway answers', async ({ page }) => {
+  await useWorkspaceFixture(page, 'msme');
+  await page.goto('/msme/assessment');
+  const patent = page.getByRole('checkbox', { name: /Patent, utility model/ });
+  const lab = page.getByRole('checkbox', { name: /Laboratory testing & shelf-life/ });
+  const equipment = page.getByRole('checkbox', { name: /Machines, equipment/ });
+  await patent.check();
+  await expect(page.getByLabel('What is your main product or service?')).toHaveCount(0);
+  await equipment.check();
+  await expect(page.getByLabel('What is your main product or service?')).toBeVisible();
+  await equipment.uncheck();
+  await lab.check();
+  await expect(page.getByRole('textbox', { name: /Which laboratory tests do you need/ })).toBeVisible();
+  await lab.uncheck();
+  await expect(page.getByRole('textbox', { name: /Which laboratory tests do you need/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('alert')).toContainText('Answer the first question');
+  await page.getByRole('textbox', { name: /What are you looking to protect/ }).fill('Patent guidance for a device');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Service details' })).toBeVisible();
+  await expect(page.getByText(/What equipment or machinery/)).toHaveCount(0);
+  await expect(page.getByLabel('Digital readiness level')).toHaveCount(0);
+  await page.getByRole('textbox', { name: /Has this invention, process, or design/ }).fill('No public disclosure');
+  await page.getByRole('checkbox', { name: 'Use AI for tailored follow-up questions' }).uncheck();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('Patent guidance for a device', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Submit assessment' }).click();
+  await expect(page).toHaveURL(/technology-matching/);
+  const saved = await page.evaluate(() => Reflect.get(window, 'fixtureSubmittedAssessment'));
+  expect(saved).toMatchObject({
+    guided: { assistanceTypes: ['patent-ip'], product: '', process: '', equipment: '', followUps: [
+      { id: 'assist-ip-kind', answer: 'Patent guidance for a device' },
+      { id: 'assist-ip-disclosure', answer: 'No public disclosure' }
+    ] }
   });
 });

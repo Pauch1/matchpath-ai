@@ -209,7 +209,26 @@ export type SetupEvidenceFinding = {
   matchedPage?: number;
 };
 
+export type ReferralPathway =
+  | 'Technology upgrading'
+  | 'Training'
+  | 'Technical consultation'
+  | 'Laboratory testing'
+  | 'IP assistance'
+  | 'Packaging'
+  | 'oneStore.ph';
+
+export type AutomaticReferral = {
+  status: 'screening' | 'needs-classification' | 'waiting-for-agency' | 'waiting-for-account' | 'assigned' | 'closed';
+  pathway?: string;
+  reason?: string;
+  agency?: string;
+  recipientName?: string;
+};
+
 export type AiScreeningBrief = {
+  referralPathway?: ReferralPathway | null;
+  referralReason?: string;
   evidenceFindings?: SetupEvidenceFinding[];
   mode: 'deepseek' | 'rules-fallback';
   generatedAt: string;
@@ -296,6 +315,8 @@ export type ExpertCase = {
   expertUid: string;
   applicationId?: string;
   sharedProofUrls?: string[];
+  routingSource?: 'automatic';
+  routingAgency?: string;
   assessmentId?: string;
   title: string;
   description: string;
@@ -368,6 +389,7 @@ export type TechnicalDomainLabel =
   | 'Metals and fabrication'
   | 'Digital operations'
   | 'Lab testing and quality'
+  | 'Intellectual property'
   | 'Utilities and resource efficiency'
   | 'Needs classification';
 

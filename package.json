@@ -3,7 +3,11 @@
   "private": true,
   "version": "0.0.1",
   "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
+    "start": "node server/start.mjs",
     "dev": "vite",
     "build": "vue-tsc && tsc -p tsconfig.node.json && vite build",
     "preview": "vite preview",

@@ -5,6 +5,7 @@ import type {
   AiScreeningBrief,
   AssessmentRecord,
   AssistanceProgramCall,
+  AutomaticReferral,
   BusinessProfile,
   BusinessSectorLabel,
   ChecklistDocStatus,
@@ -104,18 +105,10 @@ export async function resetUserPassword(target: string, newPassword: string): Pr
   });
 }
 
-export async function listApplicationReferrals(appId: string): Promise<{ referrals: ExpertCase[]; recipients: UserProfile[] }> {
-  return apiRequest<{ referrals: ExpertCase[]; recipients: UserProfile[] }>(
+export async function listApplicationReferrals(appId: string): Promise<{ automatic: AutomaticReferral; referrals: ExpertCase[]; recipients: UserProfile[] }> {
+  return apiRequest<{ automatic: AutomaticReferral; referrals: ExpertCase[]; recipients: UserProfile[] }>(
     '/api/staff/applications/' + encodeURIComponent(appId) + '/referrals'
   );
-}
-
-export async function sendApplicationReferral(appId: string, input: { recipientUid: string; pathway: string; sharedKeys: string[] }): Promise<ExpertCase> {
-  const data = await apiRequest<{ referral: ExpertCase }>(
-    '/api/staff/applications/' + encodeURIComponent(appId) + '/referrals',
-    { method: 'POST', body: input }
-  );
-  return data.referral;
 }
 
 export async function listStaffApplications(): Promise<SetupApplication[]> {

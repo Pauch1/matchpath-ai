@@ -7,15 +7,22 @@
         <!-- Page Intro + Single Primary CTA + Clean Secondary Utilities -->
         <header class="matches-hero">
           <div class="hero-copy">
-            <h1>Recommended technologies &amp; market scoping</h1>
-            <p>
+            <h1>{{ isSetupInferred ? 'Recommended technologies & market scoping' : 'Recommended DOST services' }}</h1>
+            <p v-if="isSetupInferred">
               Ranked from your latest assessment, business activity, budget, and site conditions. Pin up to 3 equipment
               leads for canvassing; formal written quotations and official DOST decisions are verified separately.
             </p>
+            <p v-else>Recommendations and referrals for the assistance requested in your assessment.</p>
           </div>
           <div class="hero-actions">
+            <label v-if="requestTracks.length > 1" class="request-track-picker">
+              Service request
+              <select v-model="chosenTrack" aria-label="Service request">
+                <option v-for="track in requestTracks" :key="track" :value="track">{{ SERVICE_TRACKS[track].label }}</option>
+              </select>
+            </label>
             <ion-button
-              v-if="recommendations.length && latest"
+              v-if="latest && (recommendations.length || selectedNeeds.length)"
               :disabled="applying"
               @click="startOrViewApplication"
             >
@@ -36,8 +43,8 @@
             <button v-if="marketScope?.classification" type="button" class="jump-pill" @click="scrollTo('sec-classification')">
               Classification
             </button>
-            <button v-if="marketScope" type="button" class="jump-pill" @click="scrollTo('sec-scoping')">
-              Equipment &amp; Suppliers
+            <button v-if="hasScopingSection" type="button" class="jump-pill" @click="scrollTo('sec-scoping')">
+              {{ isSetupInferred ? 'Equipment & Suppliers' : 'Service resources' }}
             </button>
             <button v-if="liveImpact && isSetupInferred" type="button" class="jump-pill" @click="scrollTo('sec-impact')">
               Impact &amp; ROI
@@ -152,11 +159,12 @@
 
         <!-- Section 2: Market Scoping — Top-5 Equipment Leads (Clean Horizontal Comparison Rows) -->
         <section
-          v-if="marketScope"
+          v-if="marketScope && hasScopingSection"
           id="sec-scoping"
           class="match-panel"
           aria-labelledby="scoping-heading"
         >
+          <template v-if="isSetupInferred">
           <div class="panel-head">
             <div>
               <h2 id="scoping-heading">Market scoping — Top-5 equipment leads</h2>
@@ -423,7 +431,10 @@
             </details>
           </div>
 
-          <!-- Packaging / Materials & Lab Referrals (Clean horizontal rows) -->
+          </template>
+          <h2 v-else id="scoping-heading">Service resources</h2>
+
+          <!-- Packaging and laboratory referrals -->
           <div v-if="marketScope.materialsShortlist?.length || marketScope.serviceReferrals.length" class="referrals-split">
             <div v-if="marketScope.materialsShortlist?.length" class="sub-block">
               <h3 class="sub-title">Packaging &amp; materials leads</h3>
@@ -438,7 +449,7 @@
             </div>
 
             <div v-if="marketScope.serviceReferrals.length" class="sub-block">
-              <h3 class="sub-title">Laboratory &amp; service referrals (separate from 3 equipment quotes)</h3>
+              <h3 class="sub-title">Laboratory &amp; service referrals</h3>
               <article v-for="srv in marketScope.serviceReferrals" :key="srv.id" class="referral-row">
                 <div class="referral-top">
                   <strong>{{ srv.supplier }} — {{ srv.model }}</strong>
@@ -684,9 +695,9 @@ import { useRouter } from 'vue-router';
 import AssessmentFacts from '@/components/AssessmentFacts.vue';
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
-import { SERVICE_TRACKS, applicationTrack, inferServiceTrack } from '@/services/dostWorkflow';
+import { SERVICE_TRACKS, applicationTrack, inferServiceTrack, selectedServiceTracks } from '@/services/dostWorkflow';
 import { TECHNICAL_DOMAINS, estimateBusinessImpact, formatLeadPrice } from '@/services/marketScoping';
-import { buildPathway } from '@/services/matchingEngine';
+import { buildPathway, recommendationMatchesAssistance } from '@/services/matchingEngine';
 import {
   asError,
   createSetupApplication,
@@ -758,26 +769,32 @@ const liveImpact = computed(() => {
 
 const domainFilterOptions = TECHNICAL_DOMAINS.filter((d) => d !== 'Needs classification');
 
-const inferredTrack = computed<ServiceTrack>(() =>
-  inferServiceTrack(latest.value?.answers.guided?.assistanceTypes)
+const selectedNeeds = computed(() => latest.value?.answers.guided?.assistanceTypes ?? []);
+const requestTracks = computed(() => selectedServiceTracks(selectedNeeds.value));
+const chosenTrack = ref<ServiceTrack>('setup-ifund');
+const isSetupInferred = computed(() => !requestTracks.value.length || requestTracks.value.includes('setup-ifund'));
+const hasScopingSection = computed(() => Boolean(marketScope.value && (
+  isSetupInferred.value || marketScope.value.materialsShortlist?.length || marketScope.value.serviceReferrals.length
+)));
+const selectedApp = computed(() =>
+  applications.value.find((app) => app.assessmentId === latest.value?.id && applicationTrack(app) === chosenTrack.value)
 );
-const isSetupInferred = computed(() => inferredTrack.value === 'setup-ifund');
 
 const existingApp = computed(() =>
   latest.value?.id
     ? applications.value.find(
-        (app) => app.assessmentId === latest.value!.id && applicationTrack(app) === inferredTrack.value
+        (app) => app.assessmentId === latest.value!.id && applicationTrack(app) === 'setup-ifund'
       ) ?? null
     : null
 );
 
 const primaryCtaLabel = computed(() => {
   if (applying.value) return 'Preparing request…';
-  if (isSetupInferred.value) {
-    return existingApp.value ? 'View SETUP Application' : 'Start DOST SETUP Application';
+  if (chosenTrack.value === 'setup-ifund') {
+    return selectedApp.value ? 'View SETUP Application' : 'Start DOST SETUP Application';
   }
-  const label = SERVICE_TRACKS[inferredTrack.value].label;
-  return existingApp.value ? `View ${label} Request` : `Start DOST ${label} Request`;
+  const label = SERVICE_TRACKS[chosenTrack.value].label;
+  return selectedApp.value ? `View ${label} Request` : `Start DOST ${label} Request`;
 });
 
 const isNonEquipmentTrack = computed(() => {
@@ -806,7 +823,7 @@ function plainHelpForRecommendation(r: TechnologyRecommendation): string {
   const titleKey = `${r.techId || ''} ${r.title} ${r.category}`.toLowerCase();
 
   if (/(patent|trademark|utility model|intellectual property|tapi)/i.test(titleKey)) {
-    return `For ${prod}: helps you legally protect your brand name, recipe/process, or unique invention through DOST-TAPI and IPOPHL before competitors copy it — without needing to take out an equipment loan.`;
+    return 'Get help identifying the right type of IP protection, searching for existing work, and preparing a referral to DOST-TAPI or IPOPHL.';
   }
   if (/(food safety|cgmp|haccp|training)/i.test(titleKey)) {
     return `For ${prod}: trains you and your team on clean, standardized production routines so you pass FDA-LTO and LGU inspections confidently and avoid spoiled or rejected batches.`;
@@ -936,10 +953,13 @@ async function loadMatches(): Promise<void> {
   try {
     const [a, r, apps] = await Promise.all([getMyAssessments(), getMyRecommendations(), getMyApplications()]);
     latest.value = a[0] || null;
+    chosenTrack.value = inferServiceTrack(selectedNeeds.value);
+    marketScope.value = null;
+    pinnedLeads.value = [];
     applications.value = apps;
     const assessmentId = latest.value?.id;
-    recommendations.value = assessmentId ? r.filter((item) => item.assessmentId === assessmentId) : r;
-    const linked = assessmentId ? apps.find((app) => app.assessmentId === assessmentId) ?? null : null;
+    recommendations.value = assessmentId ? r.filter((item) => item.assessmentId === assessmentId && recommendationMatchesAssistance(item.techId, selectedNeeds.value)) : r;
+    const linked = existingApp.value;
     if (linked?.canvassingShortlist?.length) {
       pinnedLeads.value = [...linked.canvassingShortlist];
     }
@@ -956,11 +976,11 @@ onIonViewWillEnter(loadMatches);
 
 async function startOrViewApplication() {
   if (!latest.value?.id || applying.value) return;
-  const dest = isSetupInferred.value
-    ? '/msme/setup-application'
-    : `/msme/setup-application?track=${encodeURIComponent(inferredTrack.value)}`;
-  if (existingApp.value) {
-    if (isSetupInferred.value && pinnedLeads.value.length) {
+  const track = chosenTrack.value;
+  const funding = track === 'setup-ifund';
+  const dest = '/msme/setup-application?track=' + encodeURIComponent(track);
+  if (selectedApp.value) {
+    if (funding && pinnedLeads.value.length) {
       await syncShortlistToApp();
     }
     await router.push(dest);
@@ -969,17 +989,17 @@ async function startOrViewApplication() {
   applying.value = true;
   error.value = '';
   try {
-    const requestedAmount = isSetupInferred.value
+    const requestedAmount = funding
       ? recommendations.value
-          .filter((r) => r.costMin >= 8000 && r.reviewStatus !== 'rejected')
+          .filter((r) => r.costMin >= 8000 && r.reviewStatus !== 'rejected' && recommendationMatchesAssistance(r.techId, selectedNeeds.value.length ? ['equipment'] : []))
           .reduce((sum, r) => sum + r.costMax, 0)
       : 0;
     const created = await createSetupApplication({
       assessmentId: latest.value.id,
-      serviceTrack: inferredTrack.value,
-      ...(isSetupInferred.value && requestedAmount > 0 ? { requestedAmount } : {})
+      serviceTrack: track,
+      ...(funding && requestedAmount > 0 ? { requestedAmount } : {})
     });
-    if (isSetupInferred.value && pinnedLeads.value.length) {
+    if (funding && pinnedLeads.value.length) {
       await saveApplicationShortlist(created.id, pinnedLeads.value);
     }
     await router.push(dest);
@@ -1045,6 +1065,9 @@ async function generate() {
   line-height: 1.6;
   color: var(--mp-muted);
 }
+
+.request-track-picker { display: grid; gap: 4px; font-size: var(--mp-text-sm); }
+.request-track-picker select { width: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid var(--mp-border); border-radius: var(--mp-radius-md); background: var(--mp-surface); color: var(--mp-ink); font: inherit; }
 
 .hero-actions {
   flex: none;
