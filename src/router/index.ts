@@ -28,6 +28,7 @@ const routes: RouteRecordRaw[] = [
   guarded('/msme/business-profile', () => import('@/pages/msme/BusinessProfilePage.vue'), ['msme']),
   guarded('/msme/assessment', () => import('@/pages/msme/AssesmentPage.vue'), ['msme']),
   guarded('/msme/technology-matching', () => import('@/pages/msme/TechnologyMatchPage.vue'), ['msme']),
+  guarded('/msme/setup-application', () => import('@/pages/msme/SetupApplicationPage.vue'), ['msme']),
 
   // Technical expert
   guarded('/expert/dashboard', () => import('@/pages/expert/ExpertPortalPage.vue'), ['expert']),

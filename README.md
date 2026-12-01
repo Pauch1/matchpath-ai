@@ -62,3 +62,7 @@ You can also register new MSME accounts directly via `/register`.
 - `npm run typecheck:e2e` — Type-check Playwright E2E tests
 - `npm run test:unit` — Run Vitest unit tests
 - `npm run test:e2e` — Run Playwright E2E suite (on Windows without Chromium headless shell: `PLAYWRIGHT_CHANNEL=msedge npm run test:e2e`)
+
+## Address data
+
+The business address picker uses the Philippine Statistics Authority’s [Philippine Standard Geographic Code](https://psa.gov.ph/classification/psgc), Q2 2026, via the [ph-psgc snapshot](https://github.com/Tenasia/ph-psgc/tree/2026-Q2).

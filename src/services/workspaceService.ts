@@ -2,8 +2,19 @@ import { apiRequest, auth } from '@/services/apiClient';
 import type {
   AssessmentAnswers,
   AssessmentRecord,
+  AssistanceProgramCall,
   BusinessProfile,
+  ChecklistDocStatus,
   ExpertCase,
+  ExpertCaseContext,
+  MarketScopeFilters,
+  MarketScopeResult,
+  MsmeNotification,
+  ProposalQuestion,
+  ScopedSupplierMatch,
+  ServiceTrack,
+  SetupApplication,
+  SetupProposal,
   TechnologyRecommendation
 } from '@/types/workspace';
 
@@ -16,7 +27,20 @@ export type ReportSummary = {
   pendingReviews: number;
   approvedReviews: number;
   openCases: number;
+  applicationCount?: number;
+  rtecQueueCount?: number;
+  moaApprovedCount?: number;
   industries: Record<string, number>;
+  setupPipeline?: {
+    totalRequestedPhp: number;
+    totalApprovedPhp: number;
+    hardCopyReceivedCount: number;
+    returnedCount: number;
+    verifiedDocsCount: number;
+    totalRequiredDocsCount: number;
+    byStage: Record<string, number>;
+    byProvince: Record<string, number>;
+  };
 };
 
 const requireSignedIn = () => {
@@ -57,6 +81,18 @@ export async function saveBusinessProfile(
     method: 'PUT',
     body: input
   });
+}
+
+export async function uploadProfileDocumentProof(
+  docKey: string,
+  file: { fileName: string; mimeType: string; dataBase64: string }
+): Promise<BusinessProfile> {
+  requireSignedIn();
+  const data = await apiRequest<{ profile: BusinessProfile }>(
+    `/api/business-profile/documents/${encodeURIComponent(docKey)}/upload`,
+    { method: 'POST', body: file }
+  );
+  return data.profile;
 }
 
 export async function submitAssessment(
@@ -130,8 +166,152 @@ export async function updateExpertCase(
   });
 }
 
+export async function getExpertCaseContext(caseId: string): Promise<ExpertCaseContext> {
+  requireSignedIn();
+  const data = await apiRequest<{ context: ExpertCaseContext }>(`/api/cases/${encodeURIComponent(caseId)}/context`);
+  return data.context;
+}
+
 export async function getReportSummary(_isStaff: boolean): Promise<ReportSummary> {
   requireSignedIn();
   const data = await apiRequest<{ summary: ReportSummary }>('/api/reports/summary');
   return data.summary;
+}
+
+export async function getMyApplications(): Promise<SetupApplication[]> {
+  requireSignedIn();
+  const data = await apiRequest<{ applications: SetupApplication[] }>('/api/applications/mine');
+  return sortNewestFirst(data.applications ?? [], (item) => item.updatedAt);
+}
+
+export async function createSetupApplication(input: {
+  assessmentId: string;
+  serviceTrack?: ServiceTrack;
+  requestedAmount?: number;
+  setupPhase?: number;
+  refundMonths?: 36 | 60;
+  note?: string;
+}): Promise<SetupApplication> {
+  requireSignedIn();
+  const data = await apiRequest<{ application: SetupApplication }>('/api/applications', {
+    method: 'POST',
+    body: input
+  });
+  return data.application;
+}
+
+export async function updateApplicationDocument(
+  appId: string,
+  docKey: string,
+  status: ChecklistDocStatus,
+  reference = ''
+): Promise<SetupApplication> {
+  requireSignedIn();
+  const data = await apiRequest<{ application: SetupApplication }>(
+    `/api/applications/${encodeURIComponent(appId)}/documents/${encodeURIComponent(docKey)}`,
+    {
+      method: 'PATCH',
+      body: { status, reference }
+    }
+  );
+  return data.application;
+}
+
+export async function uploadApplicationDocumentProof(
+  appId: string,
+  docKey: string,
+  file: { fileName: string; mimeType: string; dataBase64: string }
+): Promise<SetupApplication> {
+  requireSignedIn();
+  const data = await apiRequest<{ application: SetupApplication }>(
+    `/api/applications/${encodeURIComponent(appId)}/documents/${encodeURIComponent(docKey)}/upload`,
+    {
+      method: 'POST',
+      body: file
+    }
+  );
+  return data.application;
+}
+
+export async function fetchProposalQuestions(
+  appId: string
+): Promise<{ mode: 'deepseek' | 'rules-fallback'; questions: ProposalQuestion[] }> {
+  requireSignedIn();
+  return apiRequest<{ mode: 'deepseek' | 'rules-fallback'; questions: ProposalQuestion[] }>(
+    `/api/applications/${encodeURIComponent(appId)}/proposal/questions`,
+    { method: 'POST', body: {} }
+  );
+}
+
+export async function draftApplicationProposal(
+  appId: string,
+  questions: ProposalQuestion[]
+): Promise<{ application: SetupApplication; proposal: SetupProposal }> {
+  requireSignedIn();
+  return apiRequest<{ application: SetupApplication; proposal: SetupProposal }>(
+    `/api/applications/${encodeURIComponent(appId)}/proposal/draft`,
+    { method: 'POST', body: { questions } }
+  );
+}
+
+export async function saveApplicationProposal(
+  appId: string,
+  proposal: SetupProposal
+): Promise<SetupApplication> {
+  requireSignedIn();
+  const data = await apiRequest<{ application: SetupApplication }>(
+    `/api/applications/${encodeURIComponent(appId)}/proposal`,
+    { method: 'PUT', body: { proposal } }
+  );
+  return data.application;
+}
+
+export async function attachProposalPdfToChecklist(
+  appId: string
+): Promise<{ application: SetupApplication; fileName: string }> {
+  requireSignedIn();
+  return apiRequest<{ application: SetupApplication; fileName: string }>(
+    `/api/applications/${encodeURIComponent(appId)}/proposal/attach-pdf`,
+    { method: 'POST', body: {} }
+  );
+}
+
+export async function fetchMarketScope(params?: {
+  assessmentId?: string;
+  filters?: MarketScopeFilters;
+}): Promise<MarketScopeResult> {
+  requireSignedIn();
+  return apiRequest<MarketScopeResult>('/api/market-scope', {
+    method: 'POST',
+    body: params ?? {}
+  });
+}
+
+export async function saveApplicationShortlist(
+  appId: string,
+  suppliers: ScopedSupplierMatch[]
+): Promise<SetupApplication> {
+  requireSignedIn();
+  const data = await apiRequest<{ application: SetupApplication }>(
+    `/api/applications/${encodeURIComponent(appId)}/shortlist`,
+    { method: 'PUT', body: { suppliers } }
+  );
+  return data.application;
+}
+
+export async function getMyNotifications(): Promise<{
+  notifications: MsmeNotification[];
+  programCalls: AssistanceProgramCall[];
+}> {
+  requireSignedIn();
+  return apiRequest<{ notifications: MsmeNotification[]; programCalls: AssistanceProgramCall[] }>('/api/notifications');
+}
+
+export async function markNotificationRead(notifId: string): Promise<MsmeNotification> {
+  requireSignedIn();
+  const data = await apiRequest<{ notification: MsmeNotification }>(
+    `/api/notifications/${encodeURIComponent(notifId)}/read`,
+    { method: 'PATCH', body: {} }
+  );
+  return data.notification;
 }

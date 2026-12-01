@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { answerFromReferences, chunk, rank } from '../src/services/assistantReferences.ts';
+import { classifyInquiryDepartment } from '../src/services/dostWorkflow.ts';
 import type { KnowledgeDoc } from '../src/types/workspace';
 
 import { generateAssessmentFollowUps, parseAssessmentFollowUpInput } from './assessmentFollowUps.ts';
@@ -108,7 +109,8 @@ export function createAssistantHandler(config: AssistantConfig): (request: Reque
     try {
       const documents = await loadKnowledge();
       const passages = rank(question, chunk(documents));
-      const fallback = answerFromReferences(passages);
+      const routing = classifyInquiryDepartment(question);
+      const fallback = { ...answerFromReferences(passages), routing };
       if (!passages.length || !apiKey) return Response.json(fallback);
 
       const now = Date.now();

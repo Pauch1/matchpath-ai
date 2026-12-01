@@ -69,6 +69,11 @@
 
 ion-page, .ion-page { background: var(--mp-bg); background-image: var(--mp-canvas); }
 ion-content { --background: transparent; }
+@media (max-width: 767px) {
+  ion-content {
+    --padding-bottom: max(76px, var(--ion-safe-area-bottom, 0px));
+  }
+}
 body { font-size: var(--mp-text-body); color: var(--mp-ink); background: var(--mp-bg); }
 ::selection { background: #cfe4ff; color: var(--mp-ink); }
 :where(input, textarea) { caret-color: var(--mp-accent); }
@@ -109,7 +114,7 @@ ion-card-title { color: var(--mp-ink); font-size: var(--mp-text-heading); }
 ion-card-subtitle { color: var(--mp-muted); font-size: var(--mp-text-sm); text-transform: none; }
 ion-item { --border-color: var(--mp-border); }
 ion-content::part(scroll) { scrollbar-width: thin; scrollbar-color: #8cb2df transparent; }
-ion-content.ion-padding { --padding-bottom: max(20px, var(--ion-safe-area-bottom, 0px)); --padding-start: max(16px, var(--ion-safe-area-left, 0px)); --padding-end: max(16px, var(--ion-safe-area-right, 0px)); }
+ion-content.ion-padding { --padding-bottom: max(84px, var(--ion-safe-area-bottom, 0px)); --padding-start: max(16px, var(--ion-safe-area-left, 0px)); --padding-end: max(16px, var(--ion-safe-area-right, 0px)); }
 
 .workspace-header ion-toolbar {
   --background: rgba(7, 22, 51, 0.86);

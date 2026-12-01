@@ -21,6 +21,7 @@ type CatalogItem = {
   id: string;
   title: string;
   category: string;
+  dostProgram: string;
   description: string;
   benefits: string[];
   costMin: number;
@@ -44,6 +45,7 @@ export const CATALOG: CatalogItem[] = [
     id: 'digital-skills',
     title: 'Digital Skills and Readiness Training',
     category: 'Capacity Building',
+    dostProgram: 'DOST Digital Readiness & Training',
     description:
       'Foundational training on digital records, online safety, productivity tools, and basic data practices.',
     benefits: ['Builds staff confidence', 'Supports later technology adoption', 'Reduces implementation friction'],
@@ -61,7 +63,8 @@ export const CATALOG: CatalogItem[] = [
     id: 'inventory',
     title: 'Digital Inventory Management',
     category: 'Operations',
-    description: 'A simple inventory system for monitoring stock levels, product movement, and reorder points.',
+    dostProgram: 'DOST-MIMAROPA Innovation & SUC Digitalization / MPEX',
+    description: 'A simple inventory and production tracking system (including MIMAROPA SUC-developed tools) for monitoring stock levels, product movement, and reorder points.',
     benefits: ['More accurate stock records', 'Faster inventory checks', 'Fewer stock-outs'],
     costMin: 3000, costMax: 40000, needsInternet: false, minMaturity: 2, phase: 2, weeks: 4,
     prerequisites: 'A basic product list with units and prices.',
@@ -88,6 +91,7 @@ export const CATALOG: CatalogItem[] = [
     id: 'bookkeeping',
     title: 'Digital Bookkeeping and Accounting',
     category: 'Finance',
+    dostProgram: 'SETUP Financial Readiness',
     description: 'A digital bookkeeping solution for recording sales, expenses, and basic financial reports.',
     benefits: ['Organized financial records', 'Easier monthly summaries', 'Better visibility of expenses'],
     costMin: 0, costMax: 30000, needsInternet: false, minMaturity: 2, phase: 2, weeks: 3,
@@ -114,6 +118,7 @@ export const CATALOG: CatalogItem[] = [
     id: 'online-presence',
     title: 'Business Page and Online Presence',
     category: 'Marketing',
+    dostProgram: 'DOST Digital Market Enablement',
     description:
       'A mobile-friendly business page with contact details, product information, and inquiry channels.',
     benefits: ['Easier customer discovery', 'Centralized business information', 'A foundation for online sales'],
@@ -139,27 +144,37 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: 'ecommerce',
-    title: 'E-commerce Enablement',
+    title: 'E-commerce Enablement & oneStore.ph Onboarding',
     category: 'Sales',
+    dostProgram: 'DOST oneStore.ph & Digital Market Enablement',
     description:
-      'An online product catalogue and order inquiry workflow that can be expanded to checkout later.',
-    benefits: ['Additional customer channel', 'Convenient product browsing', 'Potential to reach new markets'],
-    costMin: 5000, costMax: 60000, needsInternet: true, minMaturity: 3, phase: 3, weeks: 6,
-    prerequisites: 'An established online presence and a delivery / payment arrangement.',
+      'An online product catalogue and DOST oneStore.ph hub/kiosk onboarding workflow so regional MSMEs and SETUP cooperators reach buyers across the Philippines.',
+    benefits: ['Access to DOST oneStore.ph regional hubs & kiosks', 'Convenient online product discovery', 'Wider national & institutional buyer reach'],
+    costMin: 0, costMax: 25000, needsInternet: true, minMaturity: 2, phase: 2, weeks: 4,
+    prerequisites: 'Product photos, updated pricing, and a delivery / payment arrangement.',
     infrastructure: 'Reliable internet, product photography, packaging and courier access.',
     skills: 'Order handling, customer service and basic digital payments.',
-    maintenance: 'Daily order monitoring; platform fees and logistics costs.',
+    maintenance: 'Regular inventory updates and inquiry replies.',
     industries: ['Retail', 'Food Processing', 'Agriculture', 'Manufacturing'],
     need: (a: AssessmentAnswers): Need => {
-      if (a.onlinePresence === 'ecommerce') return none;
-      if (!(a.goals.includes('online') || a.goals.includes('sales'))) return none;
-      return { score: 30, reasons: ['You want to expand online or increase sales and do not yet have an e-commerce channel.'] };
+      const wantsDigital = a.guided?.assistanceTypes?.includes('digital-tools');
+      if (a.onlinePresence === 'ecommerce' && !wantsDigital) return none;
+      if (!wantsDigital && !(a.goals.includes('online') || a.goals.includes('sales'))) return none;
+      return {
+        score: wantsDigital ? 44 : 30,
+        reasons: [
+          wantsDigital
+            ? 'You requested digital tools & e-commerce support (including DOST oneStore.ph).'
+            : 'You want to expand online or increase sales and can onboard onto DOST oneStore.ph.'
+        ]
+      };
     }
   },
   {
     id: 'quality',
     title: 'Quality Monitoring Tools',
     category: 'Production',
+    dostProgram: 'RSTL / OneLab & cGMP Support',
     description: 'Digital checklists and production logs to record quality checks and recurring defects.',
     benefits: ['Consistent quality records', 'Easier issue tracking', 'Better process visibility'],
     costMin: 2000, costMax: 35000, needsInternet: false, minMaturity: 2, phase: 2, weeks: 4,
@@ -186,6 +201,7 @@ export const CATALOG: CatalogItem[] = [
     id: 'process-review',
     title: 'Process Improvement and Equipment Assessment',
     category: 'Productivity',
+    dostProgram: 'MPEX / CAPE Consultancy & SETUP Screening',
     description:
       'A guided technical review of repetitive or slow tasks to identify practical process changes or equipment upgrades. Suitable for referral to a DOST technical expert and, where applicable, screening for DOST SETUP.',
     benefits: ['Less repetitive manual work', 'More consistent processes', 'Potential time and waste savings'],
@@ -213,6 +229,7 @@ export const CATALOG: CatalogItem[] = [
     id: 'data-insights',
     title: 'Business Data and Reporting',
     category: 'Analytics',
+    dostProgram: 'DOST Digital Readiness',
     description: 'Simple dashboards that turn sales and inventory records into usable business insights.',
     benefits: ['Data-based decisions', 'Spot best-selling products', 'Track growth'],
     costMin: 0, costMax: 25000, needsInternet: false, minMaturity: 3, phase: 3, weeks: 4,
@@ -229,6 +246,7 @@ export const CATALOG: CatalogItem[] = [
     id: 'cyber-backup',
     title: 'Cybersecurity and Data Backup Review',
     category: 'Security',
+    dostProgram: 'DOST Digital Readiness',
     description: 'A basic review of account security, access controls, device updates, and data backup practices.',
     benefits: ['Improved account protection', 'Better recovery readiness', 'More reliable business records'],
     costMin: 0, costMax: 10000, needsInternet: false, minMaturity: 1, phase: 3, weeks: 2,
@@ -245,6 +263,7 @@ export const CATALOG: CatalogItem[] = [
     id: 'cabinet-dryer',
     title: 'Mechanical Cabinet Dryer',
     category: 'Food Processing Equipment',
+    dostProgram: 'SETUP 4.0 iFund',
     description:
       'Enclosed heated-air cabinet dryer with controlled temperature and airflow for consistent batch drying independent of rain or humidity.',
     benefits: ['Consistent moisture content across batches', 'Protected from rain, dust, and pests', 'Shorter, predictable drying cycles'],
@@ -272,6 +291,7 @@ export const CATALOG: CatalogItem[] = [
     id: 'vacuum-packaging',
     title: 'Vacuum Sealer and Food-Grade Packaging Unit',
     category: 'Packaging Equipment',
+    dostProgram: 'SETUP 4.0 & Packaging / ITDI',
     description:
       'Commercial tabletop vacuum or impulse sealer with moisture-barrier pouches to extend shelf life and meet retail labeling readiness.',
     benefits: ['Longer product shelf life', 'Reduced spoilage in humid storage', 'Retail-ready seal consistency'],
@@ -296,6 +316,7 @@ export const CATALOG: CatalogItem[] = [
     id: 'food-mill',
     title: 'Multi-Commodity Food Mill / Pulverizer',
     category: 'Food Processing Equipment',
+    dostProgram: 'SETUP 4.0 iFund',
     description:
       'Stainless-steel grinder or pulverizer for turning dried root crops, spices, or grains into uniform flour or powder.',
     benefits: ['Uniform particle size', 'Much faster batch turnaround than manual pounding', 'Higher value-added output'],
@@ -313,6 +334,196 @@ export const CATALOG: CatalogItem[] = [
       return {
         score: 40,
         reasons: ['Your process or bottleneck describes grinding, milling, or powder processing.']
+      };
+    }
+  },
+  {
+    id: 'pos-system',
+    title: 'MSME Point-of-Sale (POS) & Receipt System',
+    category: 'Sales & Records',
+    dostProgram: 'DOST Digital & POS Assistance',
+    description:
+      'Low-cost tablet or terminal POS system for faster counter checkout, automatic daily sales summaries, and BIR-aligned record keeping.',
+    benefits: ['Accurate daily sales logs', 'Faster customer checkout', 'Simplifies financial statements for DOST'],
+    costMin: 3000, costMax: 15000, needsInternet: false, minMaturity: 1, phase: 1, weeks: 2,
+    prerequisites: 'Product price list and basic receipt/sales workflow.',
+    infrastructure: 'Android tablet or desktop PC with optional thermal receipt printer.',
+    skills: 'Basic cashiering and daily cash-out training.',
+    maintenance: 'Weekly backup of sales database.',
+    industries: ['Retail', 'Food Processing', 'Services', 'Tourism and Hospitality'],
+    need: (a: AssessmentAnswers): Need => {
+      const text = [a.guided?.product, a.guided?.process, a.guided?.bottleneck, a.guided?.equipment].join(' ').toLowerCase();
+      const mentionsPos = /\b(pos|point of sale|cashier|receipt|checkout|walk[- ]?in)\b/.test(text);
+      if (!mentionsPos && !(a.accountingMethod === 'manual' && a.goals.includes('sales'))) return none;
+      return {
+        score: mentionsPos ? 42 : 30,
+        reasons: [
+          mentionsPos
+            ? 'Your workflow mentions point-of-sale checkout or receipt tracking.'
+            : 'Manual sales tracking limits visibility as order volume grows.'
+        ]
+      };
+    }
+  },
+  {
+    id: 'laser-signage-unit',
+    title: 'CO₂ / Fiber Laser Cutter & Large-Format Fabrication Unit',
+    category: 'Fabrication & Signage Equipment',
+    dostProgram: 'SETUP 4.0 iFund',
+    description:
+      'Industrial laser cutting/engraving system and large-format printer for in-house acrylic, metal signage, decals, and custom fabrication without Manila outsourcing.',
+    benefits: ['Eliminates costly Manila outsourcing', 'Higher margin on custom acrylic/metal orders', 'Faster turnaround for local dealers'],
+    costMin: 150000, costMax: 1500000, needsInternet: false, minMaturity: 2, phase: 2, weeks: 8,
+    prerequisites: 'Dedicated workshop bay, 220V dedicated line with exhaust/chiller, and 3 supplier quotations.',
+    infrastructure: 'Enclosed ventilated workshop with stable power and fume extraction.',
+    skills: 'Vector CAD layout, laser safety, and preventive lens/chiller maintenance.',
+    maintenance: 'Weekly optics cleaning, water chiller check, and scrap acrylic/metal segregation.',
+    industries: ['Manufacturing', 'Metals and Engineering', 'Services', 'Information Technology'],
+    need: (a: AssessmentAnswers): Need => {
+      const guided = a.guided;
+      if (!guided) return none;
+      const text = [guided.product, guided.process, guided.bottleneck, guided.equipment].join(' ').toLowerCase();
+      if (!/\b(acrylic|laser|decal|sticker|signage|plate|engrav|cnc|metal cut|large format)\b/.test(text)) return none;
+      return {
+        score: 48,
+        reasons: ['Your production bottleneck involves signage, acrylic, decal, or precision metal cutting.']
+      };
+    }
+  },
+  {
+    id: 'rstl-lab-testing',
+    title: 'RSTL Shelf-Life, Moisture & pH Laboratory Testing',
+    category: 'Quality & Standards',
+    dostProgram: 'DOST RSTL / OneLab',
+    description:
+      'Accredited physicochemical, pH, moisture, and microbiological testing through DOST-MIMAROPA RSTL / OneLab to certify shelf life and nutrition facts.',
+    benefits: ['Certified shelf-life and pH data', 'Required for FDA-LTO and supermarket entry', 'Single-touchpoint OneLab referral'],
+    costMin: 2500, costMax: 12000, needsInternet: false, minMaturity: 1, phase: 1, weeks: 3,
+    prerequisites: 'Sealed product samples conforming to RSTL quantity and labeling guidelines.',
+    infrastructure: 'No equipment needed; samples submitted via PSTO / RSTL.',
+    skills: 'Basic sample preparation and batch coding.',
+    maintenance: 'Periodic re-testing when recipes or packaging change.',
+    industries: ['Food Processing', 'Agriculture', 'Health and Wellness'],
+    need: (a: AssessmentAnswers): Need => {
+      const explicit = a.guided?.assistanceTypes?.includes('lab-testing');
+      const text = [a.guided?.product, a.guided?.process, a.guided?.bottleneck, a.guided?.equipment].join(' ').toLowerCase();
+      if (!explicit && !/\b(ph|shelf[- ]?life|test|lab|microb|mold|spoil|nutrition|fda|moisture|pagsusuri)\b/.test(text)) return none;
+      return {
+        score: explicit ? 56 : 38,
+        reasons: [
+          explicit
+            ? 'You explicitly requested laboratory testing & shelf-life analysis (RSTL / OneLab).'
+            : 'Your process notes shelf life, moisture, spoilage, pH, or food safety verification.'
+        ]
+      };
+    }
+  },
+  {
+    id: 'packaging-labeling',
+    title: 'DOST-ITDI Packaging & FDA-Compliant Labeling Assistance',
+    category: 'Packaging & Labeling',
+    dostProgram: 'DOST-ITDI Packaging Technology Division',
+    description:
+      'Professional label layout, FDA mandatory labeling compliance, and moisture-barrier packaging material specification without needing to buy heavy factory machinery.',
+    benefits: ['FDA-compliant mandatory label elements', 'Stronger retail & pasalubong shelf appeal', 'Better moisture & transport protection'],
+    costMin: 2000, costMax: 20000, needsInternet: false, minMaturity: 1, phase: 1, weeks: 4,
+    prerequisites: 'Product sample, ingredient list, net weight, and current packaging details.',
+    infrastructure: 'No factory machinery needed; design and spec guidance handled via PSTO / ITDI.',
+    skills: 'Coordination with label printer or pouch converter.',
+    maintenance: 'Update label artwork whenever formulation or nutrition facts change.',
+    industries: ['Food Processing', 'Agriculture', 'Gifts, Decors, and Handicrafts', 'Health and Wellness'],
+    need: (a: AssessmentAnswers): Need => {
+      const explicit = a.guided?.assistanceTypes?.includes('packaging');
+      const text = [a.guided?.product, a.guided?.process, a.guided?.bottleneck, a.guided?.equipment].join(' ').toLowerCase();
+      if (!explicit && !/\b(label|labeling|packaging design|fda label|pouch design|tatak|disenyo ng packaging)\b/.test(text)) return none;
+      return {
+        score: explicit ? 56 : 38,
+        reasons: [
+          explicit
+            ? 'You requested packaging & FDA-compliant labeling assistance.'
+            : 'Your concern highlights packaging presentation or FDA labeling compliance.'
+        ]
+      };
+    }
+  },
+  {
+    id: 'food-safety-training',
+    title: 'Food Safety (cGMP / HACCP) & Technical Skills Training',
+    category: 'Training & Compliance',
+    dostProgram: 'DOST-MIMAROPA Food Safety & S&T Training',
+    description:
+      'Hands-on training and coaching on Good Manufacturing Practices (cGMP), sanitation standard operating procedures, HACCP basics, and operator skills through PSTO and regional specialists.',
+    benefits: ['Prepares staff for FDA-LTO and LGU sanitation audits', 'Cuts contamination and batch rejections', 'Low-to-zero cost capacity building'],
+    costMin: 0, costMax: 8000, needsInternet: false, minMaturity: 1, phase: 1, weeks: 2,
+    prerequisites: 'List of participating owners/staff and target compliance goal.',
+    infrastructure: 'No machinery required; delivered via PSTO workshop or on-site coaching.',
+    skills: 'Open to all staff levels.',
+    maintenance: 'Annual refresher and daily sanitation checklists.',
+    need: (a: AssessmentAnswers): Need => {
+      const explicit = a.guided?.assistanceTypes?.includes('training-food-safety');
+      const text = [a.guided?.product, a.guided?.process, a.guided?.bottleneck, a.guided?.equipment].join(' ').toLowerCase();
+      if (!explicit && !/\b(cgmp|haccp|food safety|sanitation|training|workshop|pagsasanay|seminar)\b/.test(text)) return none;
+      return {
+        score: explicit ? 56 : 40,
+        reasons: [
+          explicit
+            ? 'You requested food safety (cGMP / HACCP) or technical skills training.'
+            : 'Your concern mentions food safety, cGMP/HACCP compliance, or staff training.'
+        ]
+      };
+    }
+  },
+  {
+    id: 'technical-consultancy',
+    title: 'MPEX / CAPE On-Site Technical & Productivity Consultancy',
+    category: 'Technical Consultancy',
+    dostProgram: 'DOST MPEX / CAPE Consultancy',
+    description:
+      'Specialist diagnostic visit (industrial engineers for manufacturing via MPEX, or agri/aqua specialists via CAPE) to fix plant layout, workflow bottlenecks, waste, or farm yield without immediately purchasing equipment.',
+    benefits: ['Actionable plant-layout and process improvements', 'Reduces rework, delays, and raw-material waste', 'Objective expert roadmap before spending on machines'],
+    costMin: 0, costMax: 10000, needsInternet: false, minMaturity: 1, phase: 1, weeks: 4,
+    prerequisites: 'Brief workflow summary and schedule for PSTO/consultant site visit.',
+    infrastructure: 'Uses your existing facility; no equipment purchase required upfront.',
+    skills: 'Owner and key supervisor participation during site walk-through.',
+    maintenance: 'Follow-up review after implementing recommended workflow adjustments.',
+    need: (a: AssessmentAnswers): Need => {
+      const explicit = a.guided?.assistanceTypes?.includes('consultancy');
+      const text = [a.guided?.product, a.guided?.process, a.guided?.bottleneck, a.guided?.equipment].join(' ').toLowerCase();
+      if (!explicit && !/\b(mpex|cape|consult|consultancy|plant layout|workflow audit|konsultasyon)\b/.test(text)) return none;
+      return {
+        score: explicit ? 56 : 38,
+        reasons: [
+          explicit
+            ? 'You requested technical or productivity consultancy (MPEX / CAPE).'
+            : 'Your concern points to workflow, plant layout, or specialist technical advice.'
+        ]
+      };
+    }
+  },
+  {
+    id: 'patent-ip-tapi',
+    title: 'Patent, Utility Model & Trademark IP Filing Assistance',
+    category: 'Intellectual Property',
+    dostProgram: 'DOST-TAPI IP Assistance (National Referral)',
+    description:
+      'Guided intellectual property prior-art search, patent/utility-model/industrial-design drafting, and IPOPHL filing support facilitated through DOST-TAPI and your local PSTO.',
+    benefits: ['Protects your brand name, invention, or unique product design legally', 'Prior-art search reduces rejected IP filings', 'Official DOST-TAPI referral outside SETUP loans'],
+    costMin: 0, costMax: 15000, needsInternet: false, minMaturity: 1, phase: 1, weeks: 6,
+    prerequisites: 'Written description/drawings of the invention, brand mark, or design and disclosure timeline.',
+    infrastructure: 'No equipment or factory setup needed; documentation submitted via PSTO / DOST-TAPI.',
+    skills: 'Basic documentation of what makes your product, process, or logo distinct.',
+    maintenance: 'Track IPOPHL examination deadlines and trademark renewals.',
+    need: (a: AssessmentAnswers): Need => {
+      const explicit = a.guided?.assistanceTypes?.includes('patent-ip');
+      const text = [a.guided?.product, a.guided?.process, a.guided?.bottleneck, a.guided?.equipment].join(' ').toLowerCase();
+      if (!explicit && !/\b(patent|utility model|trademark|copyright|intellectual property|ipophl|\bip\b)\b/.test(text)) return none;
+      return {
+        score: explicit ? 60 : 48,
+        reasons: [
+          explicit
+            ? 'You requested patent, utility model, trademark, or IP filing assistance (DOST-TAPI).'
+            : 'Your assessment mentions intellectual property, patenting, or trademark protection.'
+        ]
       };
     }
   }
@@ -413,6 +624,17 @@ export function matchTechnologies(answers: AssessmentAnswers, industry = ''): Ma
       if (answers.guided.environmentalConditions.some((c) => /limited water/i.test(c))) {
         warnings.push('Confirm sanitation water supply needed for food-grade cleaning between batches.');
       }
+      if (answers.guided.rawMaterialSupply === 'constrained') {
+        score -= 6;
+        warnings.push('Raw material supply reported as constrained; verify continuous supply before equipment scale-up.');
+      }
+      if (answers.guided.wasteDisposalReady === 'needs-plan') {
+        warnings.push('Waste disposal system plan is required prior to DOST SETUP RTEC endorsement.');
+      }
+      if (answers.guided.counterpartEquityReady === 'no') {
+        score -= 4;
+        warnings.push('Working capital / counterpart equity not yet ready; DOST SETUP requires MSME counterpart for installation and materials.');
+      }
     }
 
     const fitScore = Math.max(0, Math.min(100, Math.round(score)));
@@ -428,6 +650,7 @@ export function matchTechnologies(answers: AssessmentAnswers, industry = ''): Ma
       techId: item.id,
       title: item.title,
       category: item.category,
+      dostProgram: item.dostProgram,
       description: item.description,
       benefits: item.benefits,
       reasons,
@@ -447,7 +670,7 @@ export function matchTechnologies(answers: AssessmentAnswers, industry = ''): Ma
     const fallback = CATALOG.find((c) => c.id === 'cyber-backup')!;
     return [
           {
-            techId: fallback.id, title: fallback.title, category: fallback.category,
+            techId: fallback.id, title: fallback.title, category: fallback.category, dostProgram: fallback.dostProgram,
             description: fallback.description, benefits: fallback.benefits,
             reasons: ['No major gaps were detected; protecting systems and data is a sensible next step.'],
             priority: 'Low', fitScore: 40, phase: fallback.phase, weeks: fallback.weeks,

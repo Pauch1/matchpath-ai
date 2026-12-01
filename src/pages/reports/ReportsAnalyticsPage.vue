@@ -40,6 +40,56 @@
             </ion-card-content>
           </ion-card>
 
+          <ion-card v-if="isStaff && summary.setupPipeline">
+            <ion-card-header>
+              <ion-card-title>DOST SETUP pipeline &amp; iFund analytics</ion-card-title>
+              <ion-card-subtitle>Live aggregate totals moved from the officer action queue</ion-card-subtitle>
+            </ion-card-header>
+            <ion-card-content>
+              <div class="setup-kpi-grid">
+                <div>
+                  <span>SETUP applications</span>
+                  <strong class="mp-metric">{{ summary.applicationCount ?? 0 }}</strong>
+                  <small>{{ summary.rtecQueueCount ?? 0 }} active · {{ summary.moaApprovedCount ?? 0 }} MOA / monitoring</small>
+                </div>
+                <div>
+                  <span>Total requested iFund</span>
+                  <strong class="mp-metric">₱{{ summary.setupPipeline.totalRequestedPhp.toLocaleString('en-PH') }}</strong>
+                  <small>Across all submitted SETUP records</small>
+                </div>
+                <div>
+                  <span>DOST approved / recommended</span>
+                  <strong class="mp-metric">₱{{ summary.setupPipeline.totalApprovedPhp.toLocaleString('en-PH') }}</strong>
+                  <small>Separate officer-recorded funding figure</small>
+                </div>
+                <div>
+                  <span>PSTO hard-copy &amp; doc checks</span>
+                  <strong class="mp-metric">{{ summary.setupPipeline.hardCopyReceivedCount }}/{{ summary.applicationCount ?? 0 }}</strong>
+                  <small>{{ verifiedDocPct }}% required docs verified · {{ summary.setupPipeline.returnedCount }} returned</small>
+                </div>
+              </div>
+
+              <div v-if="stageRows.length || provinceRows.length" class="setup-bars-grid">
+                <div v-if="stageRows.length">
+                  <h3 class="sub-chart-title">Applications by stage</h3>
+                  <div v-for="[stageKey, n] in stageRows" :key="stageKey" class="bar-row">
+                    <span>{{ stageLabel(stageKey) }}</span>
+                    <div class="bar"><div :style="{ width: (n / maxStage) * 100 + '%' }" /></div>
+                    <b>{{ n }}</b>
+                  </div>
+                </div>
+                <div v-if="provinceRows.length">
+                  <h3 class="sub-chart-title">Applications by province</h3>
+                  <div v-for="[prov, n] in provinceRows" :key="prov" class="bar-row">
+                    <span>{{ prov }}</span>
+                    <div class="bar"><div :style="{ width: (n / maxProvince) * 100 + '%' }" /></div>
+                    <b>{{ n }}</b>
+                  </div>
+                </div>
+              </div>
+            </ion-card-content>
+          </ion-card>
+
           <ion-card v-if="isStaff && industryRows.length">
             <ion-card-header><ion-card-title>MSMEs by industry</ion-card-title></ion-card-header>
             <ion-card-content>
@@ -153,6 +203,7 @@ import AssessmentFacts from '@/components/AssessmentFacts.vue';
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
 import { getCurrentProfile } from '@/services/authService';
+import { ALL_STAGE_LABELS } from '@/services/dostWorkflow';
 import { buildPathway } from '@/services/matchingEngine';
 import {
   asError,
@@ -199,6 +250,20 @@ const metrics = computed(() => [
 
 const industryRows = computed(() => Object.entries(summary.value?.industries ?? {}).sort((a, b) => b[1] - a[1]));
 const maxIndustry = computed(() => Math.max(1, ...industryRows.value.map(([, n]) => n)));
+const stageRows = computed(() =>
+  Object.entries(summary.value?.setupPipeline?.byStage ?? {}).sort((a, b) => b[1] - a[1])
+);
+const maxStage = computed(() => Math.max(1, ...stageRows.value.map(([, n]) => n)));
+const provinceRows = computed(() =>
+  Object.entries(summary.value?.setupPipeline?.byProvince ?? {}).sort((a, b) => b[1] - a[1])
+);
+const maxProvince = computed(() => Math.max(1, ...provinceRows.value.map(([, n]) => n)));
+const verifiedDocPct = computed(() => {
+  const sp = summary.value?.setupPipeline;
+  if (!sp || !sp.totalRequiredDocsCount) return 0;
+  return Math.round((sp.verifiedDocsCount / sp.totalRequiredDocsCount) * 100);
+});
+const stageLabel = (key: string) => ALL_STAGE_LABELS[key as keyof typeof ALL_STAGE_LABELS] || key;
 const latestAssessment = computed(() => msmeAssessments.value[0] ?? null);
 const latestRecommendations = computed(() => {
   const id = latestAssessment.value?.id;
@@ -261,6 +326,18 @@ function exportCsv(): void {
     ['Expert cases', s.caseCount],
     ['Open cases', s.openCases],
     ['Average readiness score', s.averageScore + '%'],
+    ...(s.setupPipeline
+      ? [
+          ['SETUP applications', s.applicationCount ?? 0],
+          ['SETUP requested iFund (PHP)', s.setupPipeline.totalRequestedPhp],
+          ['SETUP approved iFund (PHP)', s.setupPipeline.totalApprovedPhp],
+          ['PSTO hard-copy dossiers received', s.setupPipeline.hardCopyReceivedCount],
+          ['Returned SETUP applications', s.setupPipeline.returnedCount],
+          ['Verified required documents', `${s.setupPipeline.verifiedDocsCount}/${s.setupPipeline.totalRequiredDocsCount}`],
+          ...Object.entries(s.setupPipeline.byStage).map(([k, v]) => ['SETUP stage: ' + stageLabel(k), v]),
+          ...Object.entries(s.setupPipeline.byProvince).map(([k, v]) => ['SETUP province: ' + k, v])
+        ]
+      : []),
     ...Object.entries(s.industries).map(([k, v]) => ['Industry: ' + k, v])
   ];
   const csv = rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
@@ -281,6 +358,17 @@ onIonViewWillEnter(load);
 .bar-row { display: grid; grid-template-columns: 160px 1fr 32px; gap: 10px; align-items: center; margin: 8px 0; }
 .bar { background: var(--mp-surface-subtle); border-radius: var(--mp-radius-sm); height: 10px; }
 .bar > div { background: var(--mp-accent); height: 100%; border-radius: var(--mp-radius-sm); }
+.setup-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.setup-kpi-grid > div { padding: 12px; border: 1px solid var(--mp-border); border-radius: var(--mp-radius-md); background: var(--mp-surface-subtle); display: grid; gap: 4px; }
+.setup-kpi-grid span { font-size: var(--mp-text-sm); font-weight: 600; color: var(--mp-muted); }
+.setup-kpi-grid strong { font-family: var(--mp-heading); font-size: clamp(1.15rem, 2.6vw, 1.55rem); color: var(--mp-ink); }
+.setup-kpi-grid small { font-size: 0.78rem; color: var(--mp-muted); }
+.setup-bars-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding-top: 12px; border-top: 1px solid var(--mp-border); }
+.sub-chart-title { margin: 0 0 8px; font-size: 0.92rem; color: var(--mp-ink); }
+@media (max-width: 820px) {
+  .setup-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .setup-bars-grid { grid-template-columns: 1fr; }
+}
 .report-value { display: block; font: 700 clamp(1.375rem, 4vw, 2.125rem)/1.2 var(--mp-heading); color: var(--mp-ink); margin-top: 6px; font-variant-numeric: tabular-nums; }
 .report-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .report-dl { margin: 0; display: grid; gap: 8px; }

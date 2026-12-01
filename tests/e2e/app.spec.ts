@@ -148,6 +148,9 @@ for (const width of [390, 1440]) {
       await expect(page.getByRole('heading', { name: 'Drying process consultation' })).toBeVisible();
       await expect(page.getByText(/last updated/i)).toBeVisible();
       await expect(page.getByRole('button', { name: 'Save update' })).toBeEnabled();
+      await page.getByRole('button', { name: 'Inspect case dossier & evidence' }).click();
+      await expect(page.getByRole('region', { name: 'MSME case dossier' })).toBeVisible();
+      await expect(page.getByText('DOST SETUP status & canvassing')).toBeVisible();
       await expectNoPageOverflow(page);
     });
   });
@@ -177,4 +180,189 @@ test('technical assistant displays the submitted question, reference excerpt, an
   await references.getByText('Food processing guide', { exact: false }).click();
   await expect(references.getByText('Measure the batch volume before selecting equipment.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Browse experts and programs' })).toBeVisible();
+});
+
+test('MSME SETUP application checklist and DOST AI pre-screening pipeline work end-to-end', async ({ page }) => {
+  await useWorkspaceFixture(page, 'msme');
+  await page.goto('/msme/setup-application');
+  await expect(page.getByRole('heading', { name: 'DOST SETUP application & requirements' })).toBeVisible();
+  await expect(page.getByText('SETUP documentary requirements checklist')).toBeVisible();
+  await page.getByRole('button', { name: 'Mark submitted' }).first().click();
+  await expectNoPageOverflow(page);
+
+  await useWorkspaceFixture(page, 'dost');
+  await page.goto('/dost/dashboard');
+  await expect(page.getByText('Needs my review')).toBeVisible();
+  await expect(page.getByText('Waiting on MSME')).toBeVisible();
+  await expect(page.getByText('Ready for endorsement')).toBeVisible();
+  await page.getByRole('button', { name: /SETUP apps in pipeline/i }).click();
+  await expect(page.getByRole('table', { name: 'SETUP applications work queue' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ask about this case' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Run AI Pre-Screening' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Requirements match' })).toContainText('67/100');
+  await page.getByRole('button', { name: 'Prepare referral' }).click();
+  await page.getByLabel('Referral pathway', { exact: true }).selectOption('Training');
+  await page.getByLabel('Receiving account').selectOption('receiver-1');
+  await page.getByRole('button', { name: 'Send referral' }).click();
+  await expect(page.getByText('Referral sent to the receiving account.')).toBeVisible();
+  const note = page.getByPlaceholder('Summary of site validation, RTEC decision, or next required action');
+  await note.fill('Check the installation site before forwarding.');
+  await expect(page.getByText('Unsaved RTEC draft')).toBeVisible();
+  await page.getByRole('tab', { name: /Evidence/i }).click();
+  const document = page.locator('.doc-verify-row').filter({ hasText: 'Accomplished DOST TNA Form 01' });
+  await document.getByRole('button', { name: 'Verify', exact: true }).click();
+  await expect(document.getByText('verified', { exact: true })).toBeVisible();
+  await expect(document.getByRole('checkbox', { name: 'Hard copy received' })).not.toBeChecked();
+  await page.getByRole('tab', { name: /Overview/i }).click();
+  await expect(page.getByText('Catalog lead').first()).toBeVisible();
+  await expect(page.getByText('Uploaded quotation').first()).toBeVisible();
+  await page.getByRole('tab', { name: /RTEC Review/i }).click();
+  await expect(note).toHaveValue('Check the installation site before forwarding.');
+  await expect(page.getByText('Overall 79/100')).toBeVisible();
+  await expect(note).toHaveValue('Check the installation site before forwarding.');
+  await page.getByRole('button', { name: 'Copy AI scores to RTEC form' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Copied AI pre-screening draft scores' })).toBeVisible();
+  await expectNoPageOverflow(page);
+});
+
+test('DOST can filter and review a training-only request without funding fields', async ({ page }) => {
+  await useWorkspaceFixture(page, 'msme', 'normal', false, true);
+  await page.goto('/msme/dashboard');
+  await expect(page.getByText('DOST Training request & checklist')).toBeVisible();
+  await expect(page.getByText('Training · Received')).toBeVisible();
+
+  await page.goto('/msme/setup-application');
+  await expect(page.getByRole('heading', { name: 'DOST Training request & requirements' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Service fulfillment stages' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Service & referral requirements checklist' })).toBeVisible();
+  await expect(page.getByText('Confirm office-specific requirements:')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Advisory readiness check' })).toBeVisible();
+  await expect(page.getByText('Requested iFund:')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Form 001/i })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Pinned market-scoping leads for canvassing' })).toHaveCount(0);
+  await expectNoPageOverflow(page);
+
+  await useWorkspaceFixture(page, 'dost', 'normal', false, true);
+  await page.goto('/dost/dashboard');
+  await page.getByRole('button', { name: /SETUP apps in pipeline/i }).click();
+  const trackFilter = page.getByRole('combobox', { name: 'Filter by track', exact: true });
+  if (await trackFilter.isVisible()) await trackFilter.selectOption('training');
+  else {
+    await page.locator('summary').filter({ hasText: 'Filters' }).click();
+    await page.locator('.mobile-filter-body select').first().selectOption('training');
+  }
+  await expect(page.getByRole('table', { name: 'SETUP applications work queue' })).toContainText('Training');
+  await page.getByRole('tab', { name: /Service Decision/i }).click();
+  await expect(page.getByRole('heading', { name: 'Referral / Service Fulfillment' })).toBeVisible();
+  await expect(page.getByText('PSTO Training').first()).toBeVisible();
+  await expect(page.getByText('Financial score (0–100)', { exact: true })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await expect(page.getByText('Supplier canvassing & quotation review', { exact: true })).toHaveCount(0);
+});
+
+test('MSME market scoping, floating side Chatbot, and DOST Decision Chatbot work end-to-end', async ({ page }) => {
+  await useWorkspaceFixture(page, 'msme');
+  await page.goto('/msme/dashboard');
+  await expect(page.getByRole('heading', { name: 'Assistance program matches & alerts' })).toBeVisible();
+  await expect(page.getByText('Matched program: DOST-MIMAROPA SETUP 4.0 Q1 Batch Window')).toBeVisible();
+  // Floating side chatbot opens right over MSME workspace without leaving the page
+  await page.getByRole('button', { name: 'Open MatchPath AI Chatbot' }).click();
+  await expect(page.getByRole('dialog', { name: 'MatchPath AI Chatbot' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close chatbot', exact: true }).click();
+  await expectNoPageOverflow(page);
+
+  await page.goto('/msme/technology-matching');
+  await expect(page.getByRole('heading', { name: 'Technical classification & DOST pathway' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Market scoping — Top-5 equipment leads' })).toBeVisible();
+  await expect(page.getByText('How this specifically helps your business').first()).toBeVisible();
+  await expect(page.getByText('BINZAP / Birman Industrial Equipment')).toBeVisible();
+  await expect(page.getByText('DOST-MIMAROPA RSTL / OneLab — Food microbiology and physico-chemical testing')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Estimated business impact & indicative ROI' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Historical DOST beneficiary reference cases' })).toBeVisible();
+  await expectNoPageOverflow(page);
+
+  await useWorkspaceFixture(page, 'dost');
+  await page.goto('/dost/dashboard');
+  await expect(page.getByRole('heading', { name: 'Common Technology Gaps & Potential Beneficiaries' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Event-Driven Assistance Program Calls' })).toBeVisible();
+  // Preview program call audience before publishing
+  await page.getByText('Publish new assistance call').click();
+  await page.getByRole('button', { name: 'Preview matched businesses' }).click();
+  await expect(page.getByText(/1 matched business/i)).toBeVisible();
+  await expect(page.getByText(/Targeting match only/i)).toBeVisible();
+  // Sidebar opens floating side DOST Decision Chatbot without redundant Technical Assistant option
+  await page.getByRole('button', { name: 'Toggle workspace navigation' }).click();
+  await expect(page.locator('#staff-navigation').getByRole('button', { name: 'Technical Assistant', exact: true })).toHaveCount(0);
+  await page.locator('#staff-navigation').getByRole('button', { name: 'Chatbot', exact: true }).click();
+  const dostDialog = page.getByRole('dialog', { name: 'DOST Decision Chatbot' });
+  await expect(dostDialog).toBeVisible();
+  await expect(dostDialog.getByRole('heading', { name: 'DOST Decision Chatbot' })).toBeVisible();
+  await expect(dostDialog.getByText('Live readiness breakdown')).toBeVisible();
+  await dostDialog.getByRole('button', { name: /dried-mango processor/i }).click();
+  await expect(dostDialog.getByRole('log').getByText('Advisory only — DOST officers decide.')).toBeVisible();
+  await dostDialog.getByRole('button', { name: 'Close chatbot', exact: true }).click();
+  await expectNoPageOverflow(page);
+});
+
+test('MSME assessment switches between English and Tagalog while preserving canonical submission values', async ({ page }) => {
+  await useWorkspaceFixture(page, 'msme');
+  let requestedLanguage = '';
+  await page.route('**/api/assessment-follow-ups', async (route) => {
+    const input = route.request().postDataJSON();
+    requestedLanguage = input.language ?? '';
+    await route.fulfill({
+      json: {
+        questions: [
+          {
+            id: 'ai-tl-01',
+            question: 'Gaano katagal ang kailangang oras ng pagpapatuyo sa bawat batch?',
+            reason: 'Makakatulong sa pagpili ng tamang kapasidad ng dryer.'
+          }
+        ]
+      }
+    });
+  });
+
+  await page.goto('/msme/assessment');
+  await expect(page.getByRole('heading', { name: 'Business technology assessment' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tagalog', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Pagsusuri ng teknolohiya ng negosyo' })).toBeVisible();
+  await page.getByLabel('Ano ang inyong pangunahing produkto o serbisyo?').fill('Pinatuyong mangga');
+  await page.getByLabel('Paano ninyo ito ginagawa o inihahatid sa ngayon?').fill('Hinihiwa at pinapatuyo nang paisa-isang batch.');
+  await page.getByLabel('Ano ang pinakamalaking problemang gusto ninyong masolusyunan?').fill('Hindi pantay ang pagkatuyo tuwing maulan.');
+  await page.getByRole('checkbox', { name: 'Kalidad o pagkakapare-pareho' }).check();
+  await expectNoPageOverflow(page);
+  await page.getByRole('button', { name: 'Magpatuloy' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Operasyon at mga kagamitan' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Mataas ang halumigmig (humidity)' }).check();
+  await page.getByLabel('Antas ng kahandaang digital').selectOption({ label: 'Pangunahin (Basic)' });
+  await page.getByRole('combobox', { name: 'Pagsubaybay ng imbentaryo', exact: true }).selectOption('manual');
+  await page.getByLabel('Mga tala sa pananalapi').selectOption('manual');
+  await page.getByLabel('Presensya online').selectOption('social');
+  await page.getByLabel('Koneksyon sa internet').selectOption('limited');
+  await expectNoPageOverflow(page);
+  await page.getByRole('button', { name: 'Magpatuloy' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Mga tanong para sa Food Processing' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: /Gaano katagal ang kailangang oras/ })).toBeVisible();
+  expect(requestedLanguage).toBe('tl');
+  await page.getByRole('textbox', { name: /Gaano katagal ang kailangang oras/ }).fill('Anim na oras');
+  await expectNoPageOverflow(page);
+  await page.getByRole('button', { name: 'Magpatuloy' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Suriin at isumite' })).toBeVisible();
+  await expect(page.getByText('Mataas ang halumigmig (humidity)', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'English', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Business technology assessment' })).toBeVisible();
+  await expect(page.getByText('High humidity', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Submit assessment' }).click();
+  await expect(page).toHaveURL(/technology-matching/);
+  const saved = await page.evaluate(() => Reflect.get(window, 'fixtureSubmittedAssessment'));
+  expect(saved).toMatchObject({
+    guided: {
+      product: 'Pinatuyong mangga',
+      environmentalConditions: ['High humidity']
+    }
+  });
 });

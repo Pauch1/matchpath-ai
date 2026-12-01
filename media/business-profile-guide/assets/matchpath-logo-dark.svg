@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 180" width="880" height="180" role="img" aria-label="MatchPath AI logo (dark background)">
+  <circle cx="90" cy="90" r="76" fill="#173A5E" />
+  <path
+    d="M50 59 L84 90 L50 121 M84 90 L132 90"
+    fill="none"
+    stroke="#7EC4F4"
+    stroke-width="15"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <text
+    x="194"
+    y="114"
+    font-family="'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+    font-size="82"
+    font-weight="700"
+    letter-spacing="-2.5"
+    fill="#FFFFFF"
+  >MatchPath <tspan fill="#7EC4F4">AI</tspan></text>
+</svg>
