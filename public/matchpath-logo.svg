@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 72" fill="none" role="img" aria-label="MatchPath AI">
+  <defs>
+    <radialGradient id="mp-indigo-l" cx="48%" cy="46%" r="56%" fx="44%" fy="42%">
+      <stop offset="0%" stop-color="#1E1B7A" />
+      <stop offset="62%" stop-color="#15135C" />
+      <stop offset="100%" stop-color="#0E0C47" />
+    </radialGradient>
+    <clipPath id="mp-circle-clip-l">
+      <circle cx="36" cy="36" r="30" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#mp-circle-clip-l)">
+    <circle cx="36" cy="36" r="30" fill="url(#mp-indigo-l)" />
+    <path
+      fill="#FFFFFF"
+      fill-rule="evenodd"
+      d="M 4 24.3 H 26.8 L 40.7 31.9 H 68 V 40.1 H 40.7 L 26.8 47.7 H 4 V 40.3 H 24.9 L 33.5 36 L 24.9 31.7 H 4 Z"
+    />
+  </g>
+  <text x="80" y="45" fill="#0B1933" font-family="'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif" font-size="30" font-weight="700" letter-spacing="-0.6">MatchPath <tspan fill="#1656C4">AI</tspan></text>
+</svg>

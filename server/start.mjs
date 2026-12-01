@@ -24,10 +24,22 @@ const MIME_TYPES = new Map([
   ['.ico', 'image/x-icon']
 ]);
 
-const { DEEPSEEK_API_KEY, DEEPSEEK_MODEL } = process.env;
+const {
+  DEEPSEEK_API_KEY,
+  DEEPSEEK_MODEL,
+  MATCHPATH_LIVE_SEARCH_URL,
+  MATCHPATH_LIVE_SEARCH_KEY,
+  TAVILY_API_KEY,
+  SERPER_API_KEY
+} = process.env;
 const localApi = createLocalApiMiddleware({
   apiKey: DEEPSEEK_API_KEY,
-  model: DEEPSEEK_MODEL || 'deepseek-flash'
+  caseEmail: { apiKey: process.env.BREVO_API_KEY, sender: process.env.MAIL_FROM, publicUrl: process.env.MATCHPATH_PUBLIC_URL },
+  model: DEEPSEEK_MODEL || 'deepseek-flash',
+  liveSearchUrl: MATCHPATH_LIVE_SEARCH_URL || undefined,
+  liveSearchKey: MATCHPATH_LIVE_SEARCH_KEY || undefined,
+  tavilyApiKey: TAVILY_API_KEY || undefined,
+  serperApiKey: SERPER_API_KEY || undefined
 });
 
 const distDir = path.resolve(process.cwd(), 'dist');

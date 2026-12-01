@@ -8,6 +8,8 @@ export type AssessmentFollowUpContext = {
   process: string;
   challenge: string;
   coveredQuestions: string[];
+  assistanceTypes?: string[];
+  language?: 'en' | 'tl';
 };
 
 export async function suggestAssessmentFollowUps(

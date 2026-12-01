@@ -42,3 +42,7 @@ npm-debug.log*
 .env.*.local
 .local-data/
 .impeccable/
+
+# HyperFrames local editor cache
+/media/business-profile-guide/.hyperframes/
+/media/business-profile-guide/.thumbnails/

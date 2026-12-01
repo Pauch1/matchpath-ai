@@ -13,6 +13,8 @@
     "vite.config.ts",
     "server/**/*.ts",
     "src/services/assistantReferences.ts",
+    "src/services/dostWorkflow.ts",
+    "src/services/marketScoping.ts",
     "src/services/matchingEngine.ts",
     "src/types/auth.ts",
     "src/types/workspace.ts"

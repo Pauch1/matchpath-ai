@@ -11,7 +11,12 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const localApi = createLocalApiMiddleware({
     apiKey: env.DEEPSEEK_API_KEY,
-    model: env.DEEPSEEK_MODEL || 'deepseek-flash'
+    caseEmail: { apiKey: env.BREVO_API_KEY, sender: env.MAIL_FROM, publicUrl: env.MATCHPATH_PUBLIC_URL },
+    model: env.DEEPSEEK_MODEL || 'deepseek-flash',
+    liveSearchUrl: env.MATCHPATH_LIVE_SEARCH_URL || undefined,
+    liveSearchKey: env.MATCHPATH_LIVE_SEARCH_KEY || undefined,
+    tavilyApiKey: env.TAVILY_API_KEY || undefined,
+    serperApiKey: env.SERPER_API_KEY || undefined
   });
   return {
     plugins: [

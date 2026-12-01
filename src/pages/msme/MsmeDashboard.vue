@@ -8,7 +8,7 @@
           <p v-if="profile">
             {{ profile.businessName }} · {{ profile.industry || 'Industry not set' }}
             <template v-if="profile.employeeCount"> · {{ profile.employeeCount }} staff</template>
-            · DOST-MIMAROPA / PSTO-Romblon support
+            · DOST-MIMAROPA / {{ pstoLabel }} support
           </p>
           <p v-else>
             {{ account?.organization || 'Your MSME workspace' }} · Complete 3 quick steps (~5 min) for DOST-reviewed technology matches.
@@ -37,6 +37,40 @@
               >
                 Start new assessment
               </ion-button>
+            </div>
+          </section>
+
+          <section v-if="notifications.length" aria-labelledby="alerts-heading" class="alerts-section">
+            <div class="section-head">
+              <h2 id="alerts-heading">Assistance program matches &amp; alerts</h2>
+              <span class="section-note">
+                {{ unreadCount ? `${unreadCount} unread` : 'All caught up' }}
+              </span>
+            </div>
+            <div class="alert-list">
+              <article
+                v-for="item in notifications.slice(0, 4)"
+                :key="item.id"
+                class="mp-detail alert-card"
+                :class="{ unread: !item.read }"
+              >
+                <div class="alert-top">
+                  <div>
+                    <strong>{{ item.title }}</strong>
+                    <span v-if="item.programTrack" class="mp-pill">{{ item.programTrack }}</span>
+                  </div>
+                  <button
+                    v-if="!item.read"
+                    type="button"
+                    class="mark-read-btn"
+                    @click="dismissNotification(item.id)"
+                  >
+                    Mark read
+                  </button>
+                </div>
+                <p class="alert-msg">{{ item.message }}</p>
+                <router-link :to="item.actionRoute" class="hub-link">{{ item.actionLabel }}</router-link>
+              </article>
             </div>
           </section>
 
@@ -100,7 +134,7 @@
                   <p v-if="cases[0]?.notes" class="hub-note"><b>Expert update:</b> {{ cases[0].notes }}</p>
                 </template>
                 <p v-else class="hub-note">
-                  No expert referral is assigned yet. Browse verified experts or wait for PSTO-Romblon review.
+                  No expert referral is assigned yet. Browse verified experts or wait for {{ pstoLabel }} review.
                 </p>
                 <router-link to="/directory" class="hub-link">Browse experts and programs</router-link>
               </article>
@@ -112,6 +146,13 @@
               <h2 id="resources-heading">Support &amp; records</h2>
             </div>
             <div class="resources">
+              <router-link to="/msme/setup-application" class="resource-row">
+                <ion-icon :icon="checkmarkDoneOutline" aria-hidden="true" />
+                <div>
+                  <strong>{{ latestApp && applicationTrack(latestApp) !== 'setup-ifund' ? `DOST ${SERVICE_TRACKS[applicationTrack(latestApp)].label} request & checklist` : 'DOST SETUP application & checklist' }}</strong>
+                  <span>{{ latestApp ? `${SERVICE_TRACKS[applicationTrack(latestApp)].label} · ${applicationStageLabel(latestApp)}` : 'Track TNA, documents, referrals, or SETUP approval' }}</span>
+                </div>
+              </router-link>
               <router-link to="/reports" class="resource-row">
                 <ion-icon :icon="documentTextOutline" aria-hidden="true" />
                 <div>
@@ -119,13 +160,13 @@
                   <span class="mp-metric">{{ latestAssessment ? latestAssessment.overallScore + '% readiness · Printable report' : 'View your records & printable report' }}</span>
                 </div>
               </router-link>
-              <router-link to="/assistant" class="resource-row">
+              <button type="button" class="resource-row resource-btn" @click="openChatbotDrawer()">
                 <ion-icon :icon="chatbubblesOutline" aria-hidden="true" />
                 <div>
-                  <strong>Technical assistant</strong>
-                  <span>Ask about technologies and DOST programs</span>
+                  <strong>Chatbot</strong>
+                  <span>Open floating MatchPath AI side chat about technologies and DOST programs</span>
                 </div>
-              </router-link>
+              </button>
               <router-link to="/directory" class="resource-row">
                 <ion-icon :icon="libraryOutline" aria-hidden="true" />
                 <div>
@@ -143,31 +184,58 @@
 
 <script setup lang="ts">
 import { IonButton, IonContent, IonIcon, IonPage, onIonViewWillEnter } from '@ionic/vue';
-import { chatbubblesOutline, documentTextOutline, libraryOutline } from 'ionicons/icons';
+import { chatbubblesOutline, checkmarkDoneOutline, documentTextOutline, libraryOutline } from 'ionicons/icons';
 import { computed, ref } from 'vue';
 
 import SignOutButton from '@/components/SignOutButton.vue';
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
 import { getCurrentProfile } from '@/services/authService';
+import { openChatbotDrawer } from '@/services/chatbotDrawerState';
+import {
+  SERVICE_TRACKS,
+  applicationStageLabel,
+  applicationTrack,
+  extractProvince
+} from '@/services/dostWorkflow';
 import { buildPathway } from '@/services/matchingEngine';
 import {
   asError,
   getBusinessProfile,
+  getMyApplications,
   getMyAssessments,
   getMyCases,
-  getMyRecommendations
+  getMyNotifications,
+  getMyRecommendations,
+  markNotificationRead
 } from '@/services/workspaceService';
 import type { UserProfile } from '@/types/auth';
-import type { AssessmentRecord, BusinessProfile, ExpertCase, TechnologyRecommendation } from '@/types/workspace';
+import type {
+  AssessmentRecord,
+  BusinessProfile,
+  ExpertCase,
+  MsmeNotification,
+  SetupApplication,
+  TechnologyRecommendation
+} from '@/types/workspace';
 
 const account = ref<UserProfile | null>(null);
 const profile = ref<BusinessProfile | null>(null);
 const assessments = ref<AssessmentRecord[]>([]);
 const recommendations = ref<TechnologyRecommendation[]>([]);
 const cases = ref<ExpertCase[]>([]);
+const applications = ref<SetupApplication[]>([]);
+const notifications = ref<MsmeNotification[]>([]);
 const error = ref('');
 const loading = ref(true);
+
+const unreadCount = computed(() => notifications.value.filter((n) => !n.read).length);
+
+const latestApp = computed(() => applications.value[0] ?? null);
+const pstoLabel = computed(() => {
+  const province = extractProvince(profile.value?.address);
+  return province && province !== 'MIMAROPA' ? `PSTO-${province}` : 'DOST-MIMAROPA PSTO';
+});
 
 const firstName = computed(() => account.value?.fullName?.split(' ')[0] || 'there');
 const latestAssessment = computed(() => assessments.value[0] ?? null);
@@ -267,11 +335,20 @@ const heroState = computed(() => {
   }
   return {
     title: `${pendingCount.value || latestRecommendations.value.length} match${latestRecommendations.value.length === 1 ? '' : 'es'} awaiting DOST review`,
-    description: 'Compare feasibility checks and prepare site details while PSTO-Romblon reviews your recommendations.',
+    description: `Compare feasibility checks and prepare details while ${pstoLabel.value} reviews your recommendations.`,
     action: 'View technology matches',
     path: '/msme/technology-matching'
   };
 });
+
+async function dismissNotification(id: string): Promise<void> {
+  try {
+    const updated = await markNotificationRead(id);
+    notifications.value = notifications.value.map((n) => (n.id === updated.id ? updated : n));
+  } catch {
+    // Non-fatal
+  }
+}
 
 async function loadWorkspace(): Promise<void> {
   if (!account.value && !profile.value && !assessments.value.length && !recommendations.value.length) {
@@ -279,12 +356,14 @@ async function loadWorkspace(): Promise<void> {
   }
   error.value = '';
   try {
-    const [acctRes, profileRes, assessmentsRes, recsRes, casesRes] = await Promise.allSettled([
+    const [acctRes, profileRes, assessmentsRes, recsRes, casesRes, appsRes, notifRes] = await Promise.allSettled([
       getCurrentProfile(),
       getBusinessProfile(),
       getMyAssessments(),
       getMyRecommendations(),
-      getMyCases()
+      getMyCases(),
+      getMyApplications(),
+      getMyNotifications()
     ]);
 
     if (acctRes.status === 'fulfilled') account.value = acctRes.value;
@@ -292,6 +371,8 @@ async function loadWorkspace(): Promise<void> {
     if (assessmentsRes.status === 'fulfilled') assessments.value = assessmentsRes.value;
     if (recsRes.status === 'fulfilled') recommendations.value = recsRes.value;
     if (casesRes.status === 'fulfilled') cases.value = casesRes.value;
+    if (appsRes.status === 'fulfilled') applications.value = appsRes.value;
+    if (notifRes.status === 'fulfilled') notifications.value = notifRes.value.notifications ?? [];
 
     const coreFailure = [acctRes, profileRes, assessmentsRes, recsRes].find((r) => r.status === 'rejected');
     if (coreFailure && coreFailure.status === 'rejected') {
@@ -336,6 +417,13 @@ onIonViewWillEnter(loadWorkspace);
 .section-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .section-head h2 { margin: 0; font-size: var(--mp-text-heading); letter-spacing: -0.02em; }
 .section-note { color: var(--mp-muted); font-size: var(--mp-text-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+.alert-list { display: grid; gap: 10px; }
+.alert-card { display: grid; gap: 6px; padding: 14px 16px; }
+.alert-card.unread { border-left: 3px solid var(--mp-accent); background: var(--mp-glass-tint); }
+.alert-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.alert-top > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.alert-msg { margin: 0; font-size: var(--mp-text-sm); color: var(--mp-muted); line-height: 1.5; }
+.mark-read-btn { border: 1px solid var(--mp-border); background: var(--mp-surface); color: var(--mp-ink); border-radius: var(--mp-radius-sm); padding: 4px 10px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
 
 .stage-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
 .stage-list li { display: flex; min-width: 0; }
@@ -407,6 +495,13 @@ onIonViewWillEnter(loadWorkspace);
   text-decoration: none;
   min-height: 56px;
   transition: background-color 180ms var(--mp-ease);
+}
+.resource-btn {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
 }
 .resource-row + .resource-row { border-top: 1px solid var(--mp-border); }
 .resource-row:hover { background: var(--mp-glass-tint); }

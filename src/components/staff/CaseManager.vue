@@ -19,6 +19,14 @@
         <label>Case title<input v-model="form.title" class="f" placeholder="e.g. Packaging line assessment" /></label>
         <label>Category<input v-model="form.category" class="f" placeholder="e.g. Food processing" /></label>
       </div>
+      <div v-if="suggestedDirectory.length" class="cross-route-box">
+        <strong>Suggested cross-province DOST experts &amp; labs for {{ selectedAssessment?.industry }}</strong>
+        <ul>
+          <li v-for="entry in suggestedDirectory" :key="entry.id">
+            <b>{{ entry.name }}</b> · {{ entry.officeLevel || entry.type }} ({{ entry.province || entry.location }}) — {{ entry.expertise.slice(0, 3).join(', ') }}
+          </li>
+        </ul>
+      </div>
       <label style="margin-top: 10px">Description<textarea v-model="form.description" rows="3" placeholder="What does the MSME need help with?" /></label>
       <div class="row" style="margin-top: 10px"><button class="btn" :disabled="!canCreate || saving" @click="create">{{ saving ? 'Creating…' : 'Create referral' }}</button></div>
     </div>
@@ -37,19 +45,37 @@
 <script setup lang="ts">
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
+import { listDirectory } from '@/services/knowledgeService';
 import { createCase, listAssessments, listCases, listUsersByRole } from '@/services/staffService';
 import { asError } from '@/services/workspaceService';
 import type { UserProfile } from '@/types/auth';
-import type { AssessmentRecord, ExpertCase } from '@/types/workspace';
+import type { AssessmentRecord, DirectoryEntry, ExpertCase } from '@/types/workspace';
 
 const cases = ref<ExpertCase[]>([]); const experts = ref<UserProfile[]>([]); const assessments = ref<AssessmentRecord[]>([]);
+const directory = ref<DirectoryEntry[]>([]);
 const loading = ref(true); const saving = ref(false); const error = ref(''); const msg = ref('');
 const form = reactive({ assessmentId: '', expertUid: '', title: '', category: '', description: '' });
 const canCreate = computed(() => form.assessmentId && form.expertUid && form.title.trim() && form.description.trim());
 const expertName = (uid: string) => experts.value.find((e) => e.uid === uid)?.fullName ?? 'Unknown';
+const selectedAssessment = computed(() => assessments.value.find((a) => a.id === form.assessmentId) ?? null);
+const suggestedDirectory = computed(() => {
+  const a = selectedAssessment.value;
+  if (!a) return [];
+  const terms = [a.industry, a.answers.guided?.product, a.answers.guided?.bottleneck].filter(Boolean).join(' ').toLowerCase();
+  return directory.value
+    .filter((d) => {
+      const hay = [d.name, d.department, d.organization, ...(d.expertise ?? [])].join(' ').toLowerCase();
+      return d.type === 'expert' || d.type === 'institution' || (terms && terms.split(/\W+/).some((w) => w.length > 3 && hay.includes(w)));
+    })
+    .slice(0, 3);
+});
 
 async function load() {
-  try { [cases.value, experts.value, assessments.value] = await Promise.all([listCases(), listUsersByRole('expert'), listAssessments()]); }
+  try {
+    [cases.value, experts.value, assessments.value, directory.value] = await Promise.all([
+      listCases(), listUsersByRole('expert'), listAssessments(), listDirectory()
+    ]);
+  }
   catch (e) { error.value = asError(e); } finally { loading.value = false; }
 }
 async function create() {
@@ -66,3 +92,7 @@ async function create() {
 onMounted(load);
 </script>
 <style scoped src="./panel.css"></style>
+<style scoped>
+.cross-route-box { margin-top: 12px; padding: 12px; border-radius: var(--mp-radius-md); background: var(--mp-glass-tint); border: 1px solid var(--mp-glass-border); font-size: var(--mp-text-sm); }
+.cross-route-box ul { margin: 6px 0 0 18px; padding: 0; display: grid; gap: 4px; color: var(--mp-ink); }
+</style>

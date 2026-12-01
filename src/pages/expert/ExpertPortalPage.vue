@@ -6,7 +6,7 @@
         <header class="mp-intro"><h1>My assigned cases</h1><p>Review MSME referrals and record your progress.</p></header>
         <div class="expert-tools">
           <ion-button fill="outline" @click="load" :disabled="loading">Refresh cases</ion-button>
-          <ion-button fill="clear" router-link="/assistant">Assistant</ion-button>
+          <ion-button fill="clear" @click="openChatbotDrawer()">Chatbot</ion-button>
           <ion-button fill="clear" router-link="/directory">Directory</ion-button>
         </div>
 
@@ -26,6 +26,81 @@
             <ion-badge :color="item.status === 'resolved' ? 'success' : item.status === 'pending' ? 'warning' : 'primary'">{{ statusLabels[item.status] }}</ion-badge>
           </header>
           <p>{{ item.description }}</p>
+
+          <div class="dossier-bar">
+            <ion-button
+              size="small"
+              fill="outline"
+              :disabled="loadingContextId === item.id"
+              @click="toggleContext(item.id!)"
+            >
+              {{
+                loadingContextId === item.id
+                  ? 'Loading case dossier…'
+                  : openContextId === item.id
+                    ? 'Hide case dossier & evidence'
+                    : 'Inspect case dossier & evidence'
+              }}
+            </ion-button>
+          </div>
+
+          <section v-if="openContextId === item.id && contexts[item.id!]" class="dossier-panel" aria-label="MSME case dossier">
+            <div v-if="contexts[item.id!].businessProfile" class="dossier-block">
+              <h3>MSME profile</h3>
+              <p class="dossier-meta">
+                <b>{{ contexts[item.id!].businessProfile?.businessName }}</b>
+                · {{ contexts[item.id!].businessProfile?.industry || 'Unspecified sector' }}
+                <template v-if="contexts[item.id!].businessProfile?.address"> · {{ contexts[item.id!].businessProfile?.address }}</template>
+                <template v-if="contexts[item.id!].businessProfile?.employeeCount"> · {{ contexts[item.id!].businessProfile?.employeeCount }} staff</template>
+                <template v-if="contexts[item.id!].businessProfile?.yearsOperating"> · {{ contexts[item.id!].businessProfile?.yearsOperating }} yrs operating</template>
+              </p>
+            </div>
+
+            <div v-if="contexts[item.id!].latestAssessment?.answers.guided" class="dossier-block">
+              <h3>Guided assessment answers</h3>
+              <assessment-facts :assessment="contexts[item.id!].latestAssessment!.answers.guided!" />
+            </div>
+
+            <div v-if="contexts[item.id!].setupApplication" class="dossier-block">
+              <h3>DOST SETUP status &amp; canvassing</h3>
+              <p class="dossier-meta">
+                Stage: <b>{{ stageLabel(contexts[item.id!].setupApplication!.stage) }}</b>
+                · Requested iFund: <b>₱{{ contexts[item.id!].setupApplication!.requestedAmount.toLocaleString('en-PH') }}</b>
+                <template v-if="contexts[item.id!].setupApplication!.approvedAmount">
+                  · Approved: <b>₱{{ contexts[item.id!].setupApplication!.approvedAmount!.toLocaleString('en-PH') }}</b>
+                </template>
+                <template v-if="contexts[item.id!].setupApplication!.classification">
+                  · {{ contexts[item.id!].setupApplication!.classification!.businessSector }} / {{ contexts[item.id!].setupApplication!.classification!.primaryDomain }}
+                </template>
+              </p>
+              <p v-if="contexts[item.id!].setupApplication!.proposalSummary" class="dossier-summary">
+                <b>Proposal summary:</b> {{ contexts[item.id!].setupApplication!.proposalSummary }}
+              </p>
+              <div v-if="contexts[item.id!].setupApplication!.canvassingShortlist.length" class="dossier-list">
+                <strong>Pinned supplier leads ({{ contexts[item.id!].setupApplication!.canvassingShortlist.length }})</strong>
+                <ul>
+                  <li v-for="lead in contexts[item.id!].setupApplication!.canvassingShortlist" :key="lead.id">
+                    <b>{{ lead.supplier }} — {{ lead.model }}</b> ({{ lead.base }}) · {{ lead.specs }}
+                  </li>
+                </ul>
+              </div>
+              <div v-if="contexts[item.id!].setupApplication!.uploadedDocuments.length" class="dossier-list">
+                <strong>Submitted documents &amp; proofs ({{ contexts[item.id!].setupApplication!.uploadedDocuments.length }})</strong>
+                <ul>
+                  <li v-for="doc in contexts[item.id!].setupApplication!.uploadedDocuments" :key="doc.key">
+                    <span>{{ doc.label }} — <b>{{ doc.status }}</b></span>
+                    <template v-if="doc.fileUrl">
+                      · <a :href="proofHref(doc.fileUrl)" target="_blank" rel="noopener">{{ doc.fileName || 'Open proof' }} ↗</a>
+                    </template>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <p v-else-if="!contexts[item.id!].latestAssessment" class="dossier-meta">
+              No assessment or SETUP application records linked to this case yet.
+            </p>
+          </section>
+
           <div class="case-update">
             <ion-item><ion-select label="Case status" label-placement="stacked" v-model="edits[item.id!].status">
               <ion-select-option v-for="(label, value) in statusLabels" :key="value" :value="value">{{ label }}</ion-select-option>
@@ -45,20 +120,52 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { IonBadge, IonButton, IonContent, IonItem, IonPage, IonSelect, IonSelectOption, IonTextarea } from '@ionic/vue';
+import AssessmentFacts from '@/components/AssessmentFacts.vue';
 import SignOutButton from '@/components/SignOutButton.vue';
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton.vue';
-import { asError, getExpertCases, updateExpertCase } from '@/services/workspaceService';
-import type { ExpertCase } from '@/types/workspace';
+import { getSessionToken } from '@/services/apiClient';
+import { openChatbotDrawer } from '@/services/chatbotDrawerState';
+import { ALL_STAGE_LABELS } from '@/services/dostWorkflow';
+import { asError, getExpertCaseContext, getExpertCases, updateExpertCase } from '@/services/workspaceService';
+import type { ExpertCase, ExpertCaseContext, SetupStage } from '@/types/workspace';
 
 const statusLabels = { pending: 'Pending', 'in-progress': 'In progress', resolved: 'Resolved' };
 const cases = ref<ExpertCase[]>([]);
 const edits = reactive<Record<string, { status: ExpertCase['status']; notes: string }>>({});
+const contexts = reactive<Record<string, ExpertCaseContext>>({});
+const openContextId = ref('');
+const loadingContextId = ref('');
 const loading = ref(false);
 const savingId = ref('');
 const error = ref('');
 const savedMsg = ref('');
 const editableCases = computed(() => cases.value.filter((item) => item.id && edits[item.id]));
+const stageLabel = (s: SetupStage) => ALL_STAGE_LABELS[s] || s;
+
+function proofHref(url: string): string {
+  const token = getSessionToken();
+  return token ? `${url}?token=${encodeURIComponent(token)}` : url;
+}
+
+async function toggleContext(caseId: string) {
+  if (openContextId.value === caseId) {
+    openContextId.value = '';
+    return;
+  }
+  openContextId.value = caseId;
+  if (contexts[caseId]) return;
+  loadingContextId.value = caseId;
+  error.value = '';
+  try {
+    contexts[caseId] = await getExpertCaseContext(caseId);
+  } catch (e) {
+    error.value = asError(e);
+    openContextId.value = '';
+  } finally {
+    loadingContextId.value = '';
+  }
+}
 
 const dateFormat = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' });
 
@@ -123,4 +230,13 @@ onMounted(load);
 .case-update { border-top: 1px solid var(--mp-border); margin-top: 14px; padding-top: 10px; }
 .case-update ion-item { --padding-start: 0; }
 .case-footer { padding-top: 10px; }
+.dossier-bar { margin-top: 10px; }
+.dossier-panel { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--mp-border); border-radius: var(--mp-radius-md); background: var(--mp-surface-subtle); display: grid; gap: 14px; }
+.dossier-block { display: grid; gap: 6px; }
+.dossier-block h3 { margin: 0; font-size: 0.95rem; color: var(--mp-ink); }
+.dossier-meta, .dossier-summary { margin: 0; font-size: var(--mp-text-sm); line-height: 1.5; color: var(--mp-muted); }
+.dossier-summary { color: var(--mp-ink); }
+.dossier-list { display: grid; gap: 4px; font-size: var(--mp-text-sm); }
+.dossier-list ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.dossier-list a { color: var(--mp-accent); font-weight: 600; }
 </style>

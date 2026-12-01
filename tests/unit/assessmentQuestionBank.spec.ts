@@ -42,4 +42,28 @@ describe('guided assessment question bank', () => {
     expect(getAssessmentQuestions('', ['unknown'])).toEqual(getAssessmentQuestions('Other', []));
     expect(getAssessmentQuestions('constructor', [])).toEqual(getAssessmentQuestions('Other', []));
   });
+
+  it('provides Tagalog/Filipino translations for all industries and challenge follow-ups', () => {
+    const tl = getAssessmentQuestions('Food Processing', ['quality', 'slow'], 'tl');
+    const en = getAssessmentQuestions('Food Processing', ['quality', 'slow'], 'en');
+    expect(tl).toHaveLength(5);
+    expect(tl.map((q) => q.id)).toEqual(en.map((q) => q.id));
+    expect(tl.every(({ question, reason }) => question.endsWith('?') && reason.length > 0)).toBe(true);
+    expect(tl[0].question).not.toEqual(en[0].question);
+    expect(tl[0].question).toContain('batch');
+  });
+
+  it('serves tailored non-equipment follow-up questions in English and Tagalog without factory-only prompts', () => {
+    const en = getAssessmentQuestions('Food Processing', [], 'en', ['patent-ip', 'lab-testing']);
+    const tl = getAssessmentQuestions('Food Processing', [], 'tl', ['patent-ip', 'lab-testing']);
+    expect(en.map((q) => q.id)).toEqual([
+      'assist-ip-kind',
+      'assist-ip-disclosure',
+      'assist-lab-tests',
+      'assist-lab-purpose',
+    ]);
+    expect(tl.map((q) => q.id)).toEqual(en.map((q) => q.id));
+    expect(tl[0].question).toContain('trademark');
+    expect(tl[2].question).toContain('laboratory');
+  });
 });
