@@ -123,19 +123,22 @@ async function handleRegister() {
 </script>
 
 <style scoped>
-h1 { margin: 0 0 6px; font-size: 26px; }
-.sub { margin: 0 0 20px; color: var(--mp-muted); }
+h1 { margin: 0 0 6px; font-size: var(--mp-text-heading); letter-spacing: -0.025em; }
+.sub { margin: 0 0 20px; color: var(--mp-muted); font-size: var(--mp-text-body); }
 .password-field { display: grid; gap: 6px; min-width: 0; }
 form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
-.field { display: flex; align-items: center; gap: 8px; border: 1px solid #cbd5e0; border-radius: 10px; padding: 0 12px; background: #fff; }
-.field:focus-within { border-color: var(--mp-accent); box-shadow: 0 0 0 3px rgba(var(--ion-color-primary-rgb), .17); }
+label { display: grid; gap: 6px; font-size: var(--mp-text-sm); font-weight: 600; color: var(--mp-ink); }
+.field { display: flex; align-items: center; gap: 8px; border: 1px solid var(--mp-border); border-radius: var(--mp-radius-md); padding: 0 12px; background: rgba(255, 255, 255, 0.82); transition: border-color 160ms var(--mp-ease), background-color 160ms var(--mp-ease); }
+.field:focus-within { border-color: var(--mp-accent); background: #ffffff; box-shadow: 0 0 0 3px rgba(var(--ion-color-primary-rgb), .16); }
 .field ion-icon { color: var(--mp-muted); font-size: 18px; flex: none; }
 .field input { flex: 1; width: 0; border: 0; outline: 0; padding: 12px 0; font: inherit; font-weight: 400; background: transparent; color: var(--mp-ink); min-width: 0; }
 .eye { background: none; border: 0; cursor: pointer; display: grid; place-items: center; min-width: 44px; min-height: 44px; margin-inline-end: -8px; padding: 0; }
-.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; color: #4a5568; font-size: 13px; line-height: 1.5; }
-.check input { margin-top: 3px; }
-.msg { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; background: #fdecec; color: #b42318; }
-.alt { text-align: center; margin: 20px 0 0; color: var(--mp-muted); font-size: 14px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; color: var(--mp-muted); font-size: var(--mp-text-sm); line-height: 1.5; }
+.check input { margin-top: 3px; accent-color: var(--mp-accent); }
+.msg { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--mp-radius-md); font-size: var(--mp-text-sm); background: var(--mp-danger-bg); color: var(--mp-danger-ink); }
+.alt { text-align: center; margin: 20px 0 0; color: var(--mp-muted); font-size: var(--mp-text-sm); }
 .alt a { color: var(--mp-accent); font-weight: 600; text-decoration: none; }
+@media (prefers-reduced-motion: reduce) {
+  .field { transition: none; }
+}
 </style>

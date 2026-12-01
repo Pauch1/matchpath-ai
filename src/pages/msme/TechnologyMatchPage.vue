@@ -47,11 +47,13 @@
         <!-- Recommendations -->
         <ion-card v-for="r in sorted" :key="r.id">
           <ion-card-header>
-            <div class="badges">
-              <ion-badge :color="r.priority === 'High' ? 'danger' : r.priority === 'Medium' ? 'warning' : 'success'">{{ r.priority }} priority</ion-badge>
-              <ion-badge color="medium">Fit {{ r.fitScore ?? '—' }}/100</ion-badge>
-              <ion-badge :color="reviewColor(r.reviewStatus)">{{ reviewLabel(r.reviewStatus) }}</ion-badge>
-            </div>
+            <p class="match-meta">
+              <span :class="'priority-' + r.priority.toLowerCase()">{{ r.priority }} priority</span>
+              <span aria-hidden="true">·</span>
+              <span class="mp-metric">Fit {{ r.fitScore ?? '—' }}/100</span>
+              <span aria-hidden="true">·</span>
+              <span :class="'review-' + (r.reviewStatus ?? 'pending')">{{ reviewLabel(r.reviewStatus) }}</span>
+            </p>
             <ion-card-title>{{ r.title }}</ion-card-title>
             <ion-card-subtitle>{{ r.category }} · {{ r.estimatedCost }}</ion-card-subtitle>
           </ion-card-header>
@@ -71,7 +73,7 @@
                 <li><b>Infrastructure:</b> {{ r.feasibility.infrastructure }}</li>
                 <li><b>Skills:</b> {{ r.feasibility.skills }}</li>
                 <li><b>Maintenance:</b> {{ r.feasibility.maintenance }}</li>
-                <li v-for="w in r.feasibility.warnings" :key="w" class="warn">⚠ {{ w }}</li>
+                <li v-for="w in r.feasibility.warnings" :key="w" class="warn"><strong>Caution:</strong> {{ w }}</li>
               </ul>
             </template>
 
@@ -98,7 +100,7 @@ import WorkspaceHeader from '@/components/WorkspaceHeader.vue';
 import { computed, ref } from 'vue';
 import {
   IonPage, IonContent, IonButton, onIonViewWillEnter,
-  IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent, IonBadge
+  IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent
 } from '@ionic/vue';
 import { buildPathway } from '@/services/matchingEngine';
 import {
@@ -122,7 +124,6 @@ const budgetText = {
 
 const reviewLabel = (s?: ReviewStatus) =>
   s === 'approved' ? 'Approved by DOST' : s === 'rejected' ? 'Not recommended by DOST' : 'Pending DOST review';
-const reviewColor = (s?: ReviewStatus) => (s === 'approved' ? 'success' : s === 'rejected' ? 'danger' : 'tertiary');
 
 const sorted = computed(() =>
   [...recommendations.value].sort((a, b) => (b.fitScore ?? 0) - (a.fitScore ?? 0))
@@ -169,22 +170,28 @@ async function generate() {
 
 <style scoped>
 .content { max-width: 900px; margin: 20px auto; }
-.content > p { color: var(--ion-color-medium); }
+.content > p { color: var(--mp-muted); }
 .match-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.match-subhead { margin: 14px 0 6px; font-size: 15px; font-weight: 700; color: var(--mp-ink); }
+.match-subhead { margin: 16px 0 6px; font-size: var(--mp-text-body); font-weight: 700; color: var(--mp-ink); }
 ion-card { margin: 18px 0; }
-li { margin: 6px 0; }
+li { margin: 6px 0; font-size: var(--mp-text-body); }
 .assessment-details { margin-block: 16px; }
-.assessment-details summary { cursor: pointer; font-weight: 650; min-height: 31px; }
+.assessment-details summary { cursor: pointer; font-weight: 600; min-height: 31px; font-size: var(--mp-text-body); }
 .assessment-details[open] summary { margin-bottom: 10px; }
-.match-next { padding: 12px; background: var(--mp-accent-soft); border-radius: 8px; }
-.badges { font-variant-numeric: tabular-nums; }
-.badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-.warn { color: #b45309; list-style: none; margin-left: -18px; }
-.note { background: var(--mp-accent-soft); padding: 10px 12px; border-radius: 8px; }
-.pathway { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
-.pathway li { display: flex; gap: 14px; align-items: flex-start; }
-.pathway .week { flex: none; min-width: 74px; background: #eaf4fc; color: var(--mp-accent); font-weight: 700; font-size: 12px; padding: 4px 8px; border-radius: 8px; text-align: center; }
-.pathway small { display: block; color: var(--ion-color-medium); }
-.pathway p { margin: 4px 0 0; color: var(--ion-color-medium); }
+.match-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: var(--mp-text-sm); font-weight: 600; color: var(--mp-muted); font-variant-numeric: tabular-nums; }
+.priority-high { color: var(--mp-danger-ink); }
+.priority-medium { color: var(--mp-warn-ink); }
+.priority-low { color: var(--mp-ok-ink); }
+.review-approved { color: var(--mp-ok-ink); }
+.review-rejected { color: var(--mp-danger-ink); }
+.review-pending { color: var(--mp-accent); }
+.match-next { margin: 14px 0 0; padding: 12px 14px; background: var(--mp-surface-subtle); border-left: 3px solid var(--mp-accent); border-radius: var(--mp-radius-sm); color: var(--mp-ink); font-size: var(--mp-text-body); }
+.warn { color: var(--mp-warn-ink); list-style: none; margin-left: -18px; }
+.note { margin: 10px 0 0; background: var(--mp-accent-soft); padding: 10px 14px; border-radius: var(--mp-radius-md); color: var(--mp-ink); font-size: var(--mp-text-body); }
+.pathway { list-style: none; padding: 0; margin: 0; display: grid; }
+.pathway li { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--mp-border); }
+.pathway li:first-child { border-top: 0; padding-top: 0; }
+.pathway .week { flex: none; min-width: 78px; background: var(--mp-accent-soft); color: var(--mp-accent); font-weight: 700; font-size: var(--mp-text-sm); font-variant-numeric: tabular-nums; padding: 4px 8px; border-radius: var(--mp-radius-sm); text-align: center; }
+.pathway small { display: block; color: var(--mp-muted); font-size: var(--mp-text-sm); }
+.pathway p { margin: 4px 0 0; color: var(--mp-muted); font-size: var(--mp-text-body); }
 </style>

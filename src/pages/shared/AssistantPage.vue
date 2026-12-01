@@ -152,19 +152,22 @@ onMounted(async () => {
 
 <style scoped>
 .content { max-width: 820px; margin: 20px auto; }
-.content > p { color: var(--ion-color-medium); }
+.content > p { color: var(--mp-muted); }
 ion-card { margin: 18px 0; }
-.answer { white-space: pre-wrap; color: var(--ion-text-color) !important; }
-.disclaimer { font-size: 12px; color: var(--ion-color-medium); }
+.answer { white-space: pre-wrap; color: var(--mp-ink) !important; font-size: var(--mp-text-body); line-height: 1.6; }
+.disclaimer { font-size: var(--mp-text-sm); color: var(--mp-muted); }
 .question-card ion-item { --padding-start: 0; }
 .starter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.starter-chip { border: 1px solid var(--mp-border); background: var(--mp-bg); color: var(--mp-ink); border-radius: 999px; padding: 7px 12px; min-height: 36px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.starter-chip { border: 1px solid var(--mp-border); background: var(--mp-glass-strong); color: var(--mp-ink); border-radius: var(--mp-radius-md); padding: 8px 12px; min-height: 36px; font: inherit; font-size: var(--mp-text-sm); text-align: left; cursor: pointer; backdrop-filter: blur(8px); transition: border-color 180ms var(--mp-ease), background-color 180ms var(--mp-ease); }
 .starter-chip:hover { border-color: var(--mp-accent); background: var(--mp-accent-soft); }
 .asked-question { margin-bottom: 14px; }
-.asked-question h2 { font-size: 17px; }
+.asked-question h2 { font-size: var(--mp-text-heading); }
 .source-list { margin-block: 16px; border-top: 1px solid var(--mp-border); }
-.source-list h2 { margin-top: 12px; }
-.source-list summary { cursor: pointer; padding-block: 6px; font-weight: 650; }
+.source-list h2 { margin-top: 12px; font-size: var(--mp-text-heading); }
+.source-list summary { cursor: pointer; padding-block: 6px; font-weight: 600; font-size: var(--mp-text-body); }
 .source-list li + li { margin-top: 5px; }
 ion-card-header ion-badge { align-self: flex-start; margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .starter-chip { transition: none; }
+}
 </style>

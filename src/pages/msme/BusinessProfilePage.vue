@@ -280,12 +280,12 @@ onIonViewWillEnter(loadProfile);
 .status-row { margin-top: 12px; }
 .profile-form { display: grid; gap: 16px; }
 .section-card { display: grid; gap: 14px; }
-.section-card h2 { margin: 0; font-size: clamp(20px, 3vw, 24px); }
+.section-card h2 { margin: 0; font-size: var(--mp-text-heading); }
 .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.tech-checks { margin: 0; padding: 12px; border: 1px solid var(--mp-border); border-radius: 10px; }
-.tech-checks legend { padding: 0 6px; font-weight: 650; font-size: 14px; color: var(--mp-ink); }
+.tech-checks { margin: 0; padding: 14px; border: 1px solid var(--mp-border); border-radius: var(--mp-radius-md); }
+.tech-checks legend { padding: 0 6px; font-weight: 600; font-size: var(--mp-text-sm); color: var(--mp-ink); }
 .check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
-.check-grid label { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 14px; font-weight: 500; cursor: pointer; }
+.check-grid label { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: var(--mp-text-body); font-weight: 400; cursor: pointer; }
 .check-grid input { width: 18px; height: 18px; flex: none; accent-color: var(--mp-accent); }
 .form-actions { display: grid; }
 @media (max-width: 600px) {

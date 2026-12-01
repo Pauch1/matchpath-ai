@@ -26,10 +26,11 @@
         <div class="directory-grid">
         <ion-card v-for="e in filtered" :key="e.id">
           <ion-card-header>
-            <div class="badges">
-              <ion-badge color="primary">{{ e.type }}</ion-badge>
-              <ion-badge :color="e.verified ? 'success' : 'medium'">{{ e.verified ? 'Verified' : 'Unverified' }}</ion-badge>
-            </div>
+            <p class="dir-meta">
+              <span class="dir-type">{{ e.type }}</span>
+              <span aria-hidden="true">·</span>
+              <span :class="e.verified ? 'dir-verified' : ''">{{ e.verified ? 'Verified' : 'Unverified' }}</span>
+            </p>
             <ion-card-title>{{ e.name }}</ion-card-title>
             <ion-card-subtitle>{{ e.organization }} · {{ e.location }}</ion-card-subtitle>
           </ion-card-header>
@@ -77,7 +78,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import {
   IonPage, IonContent, IonSearchbar,
   IonSegment, IonSegmentButton, IonLabel, IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle,
-  IonCardContent, IonBadge, IonItem, IonInput, IonSelect, IonSelectOption, IonCheckbox, IonButton
+  IonCardContent, IonItem, IonInput, IonSelect, IonSelectOption, IonCheckbox, IonButton
 } from '@ionic/vue';
 import { getCurrentProfile } from '@/services/authService';
 import { addDirectoryEntry, listDirectory } from '@/services/knowledgeService';
@@ -155,14 +156,17 @@ onMounted(load);
 </script>
 
 <style scoped>
-.content { max-width: 900px; margin: 20px auto; }
-.content > p { color: var(--ion-color-medium); }
-.filters { display: grid; gap: 8px; margin: 12px 0; }
+.content { max-width: 920px; margin: 20px auto; }
+.content > p { color: var(--mp-muted); }
+.filters { display: grid; gap: 10px; margin: 12px 0; }
 ion-card { margin: 14px 0; }
-.badges { display: flex; gap: 6px; margin-bottom: 8px; }
-.directory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); gap: 12px; margin-block: 14px; }
+.dir-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; font-size: var(--mp-text-sm); font-weight: 600; color: var(--mp-muted); }
+.dir-type { color: var(--mp-accent); text-transform: capitalize; }
+.dir-verified { color: var(--mp-ok-ink); }
+.directory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; margin-block: 16px; }
 .directory-grid ion-card { margin: 0; }
-.expertise { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 12px; padding: 0; }
-.expertise li { padding: 4px 8px; background: var(--mp-accent-soft); color: var(--mp-accent); border-radius: 6px; font-size: 13px; }
+.expertise { display: flex; flex-wrap: wrap; gap: 6px 12px; list-style: none; margin: 0 0 12px; padding: 10px 0; border-block: 1px solid var(--mp-border); }
+.expertise li { color: var(--mp-ink); font-size: var(--mp-text-sm); font-weight: 600; }
+.expertise li + li::before { content: '·'; margin-right: 12px; color: var(--mp-muted); font-weight: 400; }
 .empty-copy { margin: 0 0 10px; }
 </style>

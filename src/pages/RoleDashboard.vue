@@ -126,8 +126,10 @@ async function handleLogout() {
   align-items: center;
   gap: 18px;
   padding: 30px;
-  background: var(--mp-night);
-  color: white;
+  background: var(--mp-night-canvas);
+  border: 1px solid var(--mp-night-border);
+  box-shadow: var(--mp-dark-glass-shadow);
+  color: var(--mp-night-text);
   border-radius: var(--mp-radius-xl);
   margin-bottom: 25px;
 }
@@ -137,20 +139,24 @@ async function handleLogout() {
 }
 
 .welcome-card h1 {
+  color: var(--mp-night-text);
   font-size: 23px;
   margin: 0 0 8px;
 }
 
 .welcome-card p {
-  color: #d2e1ee;
+  color: var(--mp-night-muted);
   margin: 0;
 }
 
 .profile-card {
   padding: 25px;
-  border: 1px solid var(--mp-border);
+  border: 1px solid var(--mp-glass-border);
   border-radius: var(--mp-radius-lg);
-  background: var(--mp-surface);
+  background: var(--mp-glass);
+  box-shadow: var(--mp-glass-shadow);
+  backdrop-filter: var(--mp-blur);
+  -webkit-backdrop-filter: var(--mp-blur);
 }
 
 .profile-card h2 {

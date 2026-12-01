@@ -116,10 +116,11 @@ onMounted(load);
 .expert-tools { margin-bottom: 14px; }
 .case { margin-bottom: 14px; }
 .case header, .case-footer { justify-content: space-between; }
-.case h2 { margin: 0 0 4px; font-size: 25px; }
-.case p, .case-footer small { color: var(--mp-muted); }
+.case h2 { margin: 0 0 4px; font-size: var(--mp-text-heading); }
+.case p, .case-footer small { color: var(--mp-muted); font-size: var(--mp-text-body); }
+.case-footer small { font-size: var(--mp-text-sm); }
 .case header p { margin: 0; }
-.case-update { border: 1px solid var(--mp-border); border-radius: 10px; padding: 10px; }
-.case-update ion-item { --padding-start: 4px; }
-.case-footer { padding-top: 8px; }
+.case-update { border-top: 1px solid var(--mp-border); margin-top: 14px; padding-top: 10px; }
+.case-update ion-item { --padding-start: 0; }
+.case-footer { padding-top: 10px; }
 </style>

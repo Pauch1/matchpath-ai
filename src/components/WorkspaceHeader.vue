@@ -48,8 +48,10 @@ const msmeLinks = [
 
 <style scoped>
 .workspace-subnav {
-  background: var(--mp-night-panel);
+  background: rgba(13, 37, 82, 0.82);
   border-top: 1px solid var(--mp-night-border);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
   padding-inline: max(12px, var(--ion-safe-area-left, 0px)) max(12px, var(--ion-safe-area-right, 0px));
   overflow-x: auto;
   scrollbar-width: none;
@@ -69,12 +71,13 @@ const msmeLinks = [
   min-height: 44px;
   padding: 0 12px;
   color: var(--mp-night-muted);
-  font-size: 14px;
+  font-size: var(--mp-text-sm);
   font-weight: 600;
   text-decoration: none;
   border-bottom: 2px solid transparent;
   white-space: nowrap;
   --mp-focus: var(--mp-accent-bright);
+  transition: color 160ms var(--mp-ease), border-color 160ms var(--mp-ease);
 }
 .workspace-subnav a:hover {
   color: var(--mp-night-text);
@@ -82,5 +85,8 @@ const msmeLinks = [
 .workspace-subnav a[aria-current='page'] {
   color: var(--mp-night-text);
   border-bottom-color: var(--mp-accent-bright);
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-subnav a { transition: none; }
 }
 </style>

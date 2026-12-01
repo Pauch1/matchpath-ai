@@ -54,7 +54,7 @@
                 <router-link :to="step.path" class="stage-card">
                   <div class="stage-top">
                     <span class="stage-num" aria-hidden="true">{{ idx + 1 }}</span>
-                    <span class="mp-pill" :class="step.pillTone">{{ step.statusLabel }}</span>
+                    <span class="stage-status" :class="step.pillTone">{{ step.statusLabel }}</span>
                   </div>
                   <strong>{{ step.name }}</strong>
                   <span class="stage-summary">{{ step.summary }}</span>
@@ -308,20 +308,22 @@ onIonViewWillEnter(loadWorkspace);
 </script>
 
 <style scoped>
-.page { max-width: 1050px; margin: auto; display: grid; gap: 24px; }
+.page { max-width: 1040px; margin: auto; display: grid; gap: 28px; }
 .next-action {
   display: flex;
-  gap: 18px;
+  gap: 20px;
   justify-content: space-between;
   align-items: center;
-  padding: clamp(18px, 4vw, 30px);
-  background: var(--mp-night);
+  padding: clamp(20px, 4vw, 32px);
+  background: var(--mp-night-canvas);
+  border: 1px solid var(--mp-night-border);
+  box-shadow: var(--mp-dark-glass-shadow);
   border-radius: var(--mp-radius-xl);
   color: var(--mp-night-text);
 }
-.hero-copy { max-width: 60ch; }
-.next-action h2 { color: var(--mp-night-text); margin: 0 0 6px; font-size: clamp(20px, 3vw, 26px); }
-.next-action p { color: var(--mp-night-muted); margin: 0; line-height: 1.55; }
+.hero-copy { max-width: 58ch; }
+.next-action h2 { color: var(--mp-night-text); margin: 0 0 6px; font-size: clamp(1.25rem, 3vw, 1.625rem); letter-spacing: -0.025em; }
+.next-action p { color: var(--mp-night-muted); margin: 0; font-size: var(--mp-text-body); line-height: 1.55; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; flex: none; }
 .next-action ion-button { --background: var(--mp-accent-bright); --color: var(--mp-night); --background-hover: var(--mp-night-text); flex: none; }
 .next-action .hero-secondary {
@@ -332,8 +334,8 @@ onIonViewWillEnter(loadWorkspace);
 }
 
 .section-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.section-head h2 { margin: 0; font-size: 20px; }
-.section-note { color: var(--mp-muted); font-size: 13px; font-weight: 600; }
+.section-head h2 { margin: 0; font-size: var(--mp-text-heading); letter-spacing: -0.02em; }
+.section-note { color: var(--mp-muted); font-size: var(--mp-text-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .stage-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
 .stage-list li { display: flex; min-width: 0; }
@@ -342,67 +344,88 @@ onIonViewWillEnter(loadWorkspace);
   gap: 8px;
   align-content: start;
   width: 100%;
-  padding: 16px;
+  padding: 18px;
   border: 1px solid var(--mp-border);
   border-radius: var(--mp-radius-lg);
-  background: var(--mp-surface);
+  background: rgba(255, 255, 255, 0.94);
   color: var(--mp-ink);
   text-decoration: none;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition: border-color 180ms var(--mp-ease), background-color 180ms var(--mp-ease);
 }
 .stage-card:hover { border-color: var(--mp-accent); }
-.stage-list li[aria-current] .stage-card { border-color: var(--mp-accent); background: var(--mp-accent-soft); }
+.stage-list li[aria-current] .stage-card {
+  border-color: var(--mp-accent);
+  box-shadow: inset 0 3px 0 0 var(--mp-accent), var(--mp-glass-shadow);
+  background: var(--mp-glass-tint);
+}
 .stage-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .stage-num {
   display: grid;
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 50%;
-  background: var(--mp-bg);
+  border-radius: var(--mp-radius-sm);
+  background: var(--mp-surface-subtle);
   color: var(--mp-ink);
-  font-size: 12px;
+  font-size: var(--mp-text-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.stage-list li[aria-current] .stage-num { background: var(--mp-accent); color: #fff; }
-.stage-card strong { color: var(--mp-accent); font-size: 16px; line-height: 1.3; }
-.stage-summary { color: var(--mp-muted); font-size: 13px; line-height: 1.45; }
+.stage-list li[aria-current] .stage-num { background: var(--mp-accent); color: #ffffff; }
+.stage-status { font-size: var(--mp-text-sm); font-weight: 600; color: var(--mp-muted); }
+.stage-status.ok { color: var(--mp-ok-ink); }
+.stage-status.warn { color: var(--mp-warn-ink); }
+.stage-card strong { color: var(--mp-ink); font-size: var(--mp-text-body); line-height: 1.35; }
+.stage-summary { color: var(--mp-muted); font-size: var(--mp-text-sm); line-height: 1.5; }
 
-.hub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
-.hub-card { display: grid; gap: 10px; align-content: start; }
-.hub-card h3 { margin: 0; font-size: 17px; }
-.hub-counts { display: flex; flex-wrap: wrap; gap: 6px; }
-.hub-note { margin: 0; color: var(--mp-muted); font-size: 14px; line-height: 1.5; }
-.hub-link { justify-self: start; color: var(--mp-accent); font-weight: 600; font-size: 14px; min-height: 44px; display: inline-flex; align-items: center; }
-.case-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.case-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--mp-border); border-radius: var(--mp-radius-md); background: var(--mp-bg); }
-.case-list strong { display: block; font-size: 14px; }
-.case-list small { color: var(--mp-muted); font-size: 12px; }
+.hub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.hub-card { display: grid; gap: 12px; align-content: start; }
+.hub-card h3 { margin: 0; font-size: var(--mp-text-heading); }
+.hub-counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.hub-note { margin: 0; color: var(--mp-muted); font-size: var(--mp-text-body); line-height: 1.55; }
+.hub-link { justify-self: start; color: var(--mp-accent); font-weight: 600; font-size: var(--mp-text-body); min-height: 44px; display: inline-flex; align-items: center; }
+.case-list { list-style: none; padding: 0; margin: 0; display: grid; }
+.case-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--mp-border); }
+.case-list li:last-child { border-bottom: 1px solid var(--mp-border); }
+.case-list strong { display: block; font-size: var(--mp-text-body); color: var(--mp-ink); }
+.case-list small { color: var(--mp-muted); font-size: var(--mp-text-sm); }
 
 .resources {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   border: 1px solid var(--mp-border);
   border-radius: var(--mp-radius-lg);
-  background: var(--mp-surface);
+  background: rgba(255, 255, 255, 0.94);
   overflow: hidden;
 }
 .resource-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 14px;
+  padding: 15px 18px;
   background: transparent;
   text-decoration: none;
   min-height: 56px;
-  transition: background-color 140ms ease;
+  transition: background-color 180ms var(--mp-ease);
 }
 .resource-row + .resource-row { border-top: 1px solid var(--mp-border); }
-.resource-row:hover { background: var(--mp-bg); }
+.resource-row:hover { background: var(--mp-glass-tint); }
 .resource-row ion-icon { font-size: 20px; color: var(--mp-accent); flex: none; }
-.resource-row strong { display: block; color: var(--mp-ink); font-size: 14px; margin-bottom: 2px; }
-.resource-row span { color: var(--mp-muted); font-size: 13px; line-height: 1.4; }
+.resource-row strong { display: block; color: var(--mp-ink); font-size: var(--mp-text-body); margin-bottom: 2px; }
+.resource-row span { color: var(--mp-muted); font-size: var(--mp-text-sm); line-height: 1.4; }
+
+@supports (backdrop-filter: blur(1px)) {
+  .stage-card, .resources {
+    background: var(--mp-glass);
+    border-color: var(--mp-glass-border);
+    box-shadow: var(--mp-glass-shadow);
+    backdrop-filter: var(--mp-blur);
+    -webkit-backdrop-filter: var(--mp-blur);
+  }
+  .stage-list li[aria-current] .stage-card {
+    background: var(--mp-glass-tint);
+  }
+}
 
 @media (max-width: 760px) {
   .stage-list { grid-template-columns: 1fr; }
