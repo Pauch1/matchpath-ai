@@ -126,9 +126,9 @@ async function handleLogout() {
   align-items: center;
   gap: 18px;
   padding: 30px;
-  background: #102a43;
+  background: var(--mp-night);
   color: white;
-  border-radius: 15px;
+  border-radius: var(--mp-radius-xl);
   margin-bottom: 25px;
 }
 
@@ -148,9 +148,9 @@ async function handleLogout() {
 
 .profile-card {
   padding: 25px;
-  border: 1px solid #e2eaf1;
-  border-radius: 13px;
-  background: white;
+  border: 1px solid var(--mp-border);
+  border-radius: var(--mp-radius-lg);
+  background: var(--mp-surface);
 }
 
 .profile-card h2 {
@@ -168,7 +168,7 @@ async function handleLogout() {
 }
 
 .profile-row span {
-  color: #718096;
+  color: var(--mp-muted);
 }
 
 .profile-row strong {

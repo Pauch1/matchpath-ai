@@ -10,9 +10,9 @@
           </div>
           <span class="team">Team Mix N’ Match</span>
         </aside>
-        <main class="form-panel">
+        <div class="form-panel">
           <div class="card"><slot /></div>
-        </main>
+        </div>
       </div>
     </ion-content>
   </ion-page>

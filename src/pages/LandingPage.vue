@@ -13,14 +13,14 @@
     </ion-header>
 
     <ion-content :fullscreen="true">
-      <main>
+      <div>
         <section class="hero" aria-labelledby="hero-title">
           <div class="frame hero-grid">
             <div class="hero-copy">
               <h1 id="hero-title"><span>Find the right</span> <span>technology</span> <span>for your business.</span></h1>
               <p>Describe your business, compare technologies that fit, and get advice on what to check before you invest.</p>
               <router-link to="/register" class="mp-button mp-button-primary">
-                Get started <ion-icon :icon="arrowForwardOutline" aria-hidden="true" />
+                Start your assessment <ion-icon :icon="arrowForwardOutline" aria-hidden="true" />
               </router-link>
             </div>
 
@@ -34,14 +34,21 @@
         </section>
 
         <section id="how-it-works" class="process frame" aria-labelledby="process-title" tabindex="-1">
-          <h2 id="process-title">How it works</h2>
-          <ol>
-            <li v-for="step in steps" :key="step.title">
-              <ion-icon :icon="step.icon" aria-hidden="true" />
-              <h3>{{ step.title }}</h3>
-              <p>{{ step.text }}</p>
-            </li>
-          </ol>
+          <div class="process-layout">
+            <div class="process-lead">
+              <h2 id="process-title">How it works</h2>
+              <p>Three practical steps from business intake to DOST-reviewed equipment options and local technical referrals.</p>
+            </div>
+            <ol>
+              <li v-for="(step, idx) in steps" :key="step.title">
+                <span class="step-index" aria-hidden="true">0{{ idx + 1 }}</span>
+                <div>
+                  <h3>{{ step.title }}</h3>
+                  <p>{{ step.text }}</p>
+                </div>
+              </li>
+            </ol>
+          </div>
         </section>
 
         <section id="example-match" class="example" aria-labelledby="example-title" tabindex="-1">
@@ -57,14 +64,14 @@
             </dl>
           </div>
         </section>
-      </main>
+      </div>
 
       <footer>
         <div class="frame foot">
           <brand-lockup />
           <span>Team Mix N’ Match · Mindoro State University</span>
           <router-link to="/register" class="mp-button mp-button-primary">
-            Get started <ion-icon :icon="arrowForwardOutline" aria-hidden="true" />
+            Create an MSME account <ion-icon :icon="arrowForwardOutline" aria-hidden="true" />
           </router-link>
         </div>
       </footer>
@@ -74,14 +81,14 @@
 
 <script setup lang="ts">
 import { IonContent, IonHeader, IonIcon, IonPage, IonToolbar } from '@ionic/vue';
-import { arrowDownOutline, arrowForwardOutline, clipboardOutline, hardwareChipOutline, peopleOutline } from 'ionicons/icons';
+import { arrowDownOutline, arrowForwardOutline } from 'ionicons/icons';
 import BrandLockup from '@/components/BrandLockup.vue';
 
 const heroImage = '/technology-match-hero.webp';
 const steps = [
-  { icon: clipboardOutline, title: 'Describe your business', text: 'Tell us about your current practices, challenges, and goals.' },
-  { icon: hardwareChipOutline, title: 'Compare technology matches', text: 'See ranked options, indicative costs, and what each option requires.' },
-  { icon: peopleOutline, title: 'Get technical guidance', text: 'Find specialists and support programs, and get DOST review of your recommendations.' }
+  { title: 'Describe your business', text: 'Tell us about your current practices, challenges, and goals.' },
+  { title: 'Compare technology matches', text: 'See ranked options, indicative costs, and what each option requires.' },
+  { title: 'Get technical guidance', text: 'Find specialists and support programs, and get DOST review of your recommendations.' }
 ];
 
 function goToSection(id: string) {
@@ -110,9 +117,9 @@ function goToSection(id: string) {
 .nav nav { display: flex; align-items: center; gap: clamp(14px, 3vw, 36px); }
 .brand-home, .nav nav a { color: inherit; text-decoration: none; }
 .brand-home :deep(.brand-ai) { color: var(--mp-accent); }
-.process-link { padding-block: 12px; font-size: 14px; font-weight: 650; }
+.process-link { padding-block: 12px; font-size: 14px; font-weight: 600; }
 .process-link:hover { text-decoration: underline; text-underline-offset: 4px; }
-.nav .mp-button-quiet { border-color: #9bbad3; border-radius: 100px; }
+.nav .mp-button-quiet { border-color: #9bbad3; border-radius: var(--mp-radius-md); }
 .nav .mp-button-quiet:hover { background: #d9eaf8; }
 
 .hero { color: var(--mp-night); background: var(--hero-frame); border-top: 1px solid #cfdfed; }
@@ -127,11 +134,11 @@ function goToSection(id: string) {
 .hero h1 span { display: block; }
 .hero h1 span:last-child { margin-top: .28em; color: var(--mp-accent); font-size: .59em; letter-spacing: -.05em; line-height: 1; }
 .hero-copy > p { max-width: 39ch; margin: clamp(20px, 3vw, 38px) 0 24px; font-size: clamp(16px, 1.45vw, 21px); line-height: 1.58; color: var(--mp-muted); }
-.hero-copy > a, .foot > a { border-radius: 100px; padding-inline: 20px; min-height: 48px; }
+.hero-copy > a, .foot > a { border-radius: var(--mp-radius-md); padding-inline: 20px; min-height: 48px; }
 .hero-copy > a ion-icon, .foot > a ion-icon { margin-inline-start: 8px; font-size: 19px; }
 
 .hero-visual { position: relative; min-width: 0; margin: 0; aspect-ratio: 1.06; isolation: isolate; }
-.hero-visual img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 58% 49%; border-radius: clamp(30px, 6vw, 94px) 12px 12px 12px; background: var(--mp-night-panel); }
+.hero-visual img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 58% 49%; border-radius: clamp(30px, 6vw, 94px) var(--mp-radius-lg) var(--mp-radius-lg) var(--mp-radius-lg); background: var(--mp-night-panel); }
 .example-link {
   display: inline-flex;
   align-items: center;
@@ -141,7 +148,7 @@ function goToSection(id: string) {
   inset-inline-start: clamp(12px, 2vw, 24px);
   inset-block-end: clamp(12px, 2vw, 24px);
   padding: 6px 14px;
-  border-radius: 100px;
+  border-radius: var(--mp-radius-md);
   background: var(--mp-surface);
   color: var(--mp-night);
   font-size: 14px;
@@ -153,21 +160,22 @@ function goToSection(id: string) {
 
 .process { padding-block: clamp(45px, 5vw, 78px) clamp(52px, 7vw, 100px); scroll-margin-top: 14px; }
 .process h2, .example h2 { margin: 0; font-size: clamp(36px, 5.45vw, 78px); line-height: .98; letter-spacing: -.066em; }
-.process ol { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0; margin: 28px 0 0; padding: 0; list-style: none; border-block: 1px solid var(--mp-border); }
-.process li { min-width: 0; padding: 22px clamp(14px, 3vw, 32px); }
-.process li:first-child { padding-inline-start: 0; }
-.process li + li { border-inline-start: 1px solid var(--mp-border); }
-.process ion-icon { color: var(--mp-accent); font-size: 25px; }
-.process h3 { margin: 12px 0 6px; font-size: clamp(20px, 2.1vw, 28px); line-height: 1.14; }
-.process li p { margin: 0; max-width: 35ch; color: var(--mp-muted); font-size: 15px; line-height: 1.58; }
+.process-layout { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
+.process-lead p { margin: 14px 0 0; max-width: 36ch; color: var(--mp-muted); font-size: 16px; line-height: 1.58; }
+.process ol { margin: 0; padding: 0; list-style: none; border-block: 1px solid var(--mp-border); }
+.process li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; padding: 20px 0; }
+.process li + li { border-top: 1px solid var(--mp-border); }
+.step-index { font-family: var(--mp-heading); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--mp-accent); padding-top: 4px; }
+.process h3 { margin: 0 0 6px; font-size: clamp(20px, 2.1vw, 26px); line-height: 1.16; }
+.process li p { margin: 0; max-width: 48ch; color: var(--mp-muted); font-size: 15px; line-height: 1.58; }
 
 .example { background: var(--mp-night); color: var(--mp-night-text); padding-block: clamp(40px, 6vw, 88px); --mp-focus: var(--mp-accent-bright); }
 .example-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 35px; align-items: start; }
-.example-label { color: var(--mp-accent-bright); font-size: 14px; font-weight: 650; margin: 0 0 14px; }
+.example-label { color: var(--mp-accent-bright); font-size: 14px; font-weight: 600; margin: 0 0 14px; }
 .example dl { margin: 0; }
 .example dl > div { display: grid; grid-template-columns: minmax(90px, .41fr) minmax(0,1fr); gap: 12px; padding: 14px 0; border-top: 1px solid var(--mp-night-border); }
 .example dl > div:last-child { border-bottom: 1px solid var(--mp-night-border); }
-.example dt { color: var(--mp-accent-bright); font-weight: 650; }
+.example dt { color: var(--mp-accent-bright); font-weight: 600; }
 .example dd { margin: 0; line-height: 1.5; }
 footer { color: var(--mp-night-text); background: var(--mp-night); border-top: 1px solid var(--mp-night-border); --mp-focus: var(--mp-accent-bright); }
 .foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; padding-block: 24px; }
@@ -181,6 +189,7 @@ footer { color: var(--mp-night-text); background: var(--mp-night); border-top: 1
   .hero h1 { font-size: clamp(43px, 10vw, 84px); }
   .hero-visual { aspect-ratio: 1.52; }
   .hero-visual img { border-top-left-radius: 46px; }
+  .process-layout { grid-template-columns: minmax(0,1fr); gap: 22px; }
   .example-grid { grid-template-columns: minmax(0,1fr); gap: 22px; }
 }
 @media (max-width: 560px) {
@@ -189,9 +198,7 @@ footer { color: var(--mp-night-text); background: var(--mp-night); border-top: 1
   .hero-grid { padding-top: 36px; }
   .hero-copy > p { margin-bottom: 18px; }
   .hero-visual { aspect-ratio: 1.18; }
-  .process ol { display: block; margin-top: 20px; }
-  .process li { padding: 16px 0; }
-  .process li + li { border-inline-start: 0; border-top: 1px solid var(--mp-border); }
+  .process li { grid-template-columns: 36px minmax(0, 1fr); padding: 16px 0; }
   .foot { justify-content: flex-start; }
   .foot > span:nth-child(2) { flex-basis: 100%; }
 }

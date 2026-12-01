@@ -30,7 +30,7 @@
               :aria-current="activePage === item.label ? 'page' : undefined"
               @click="navigate(item)"
             >
-              <ion-icon :icon="item.icon" />
+              <ion-icon :icon="item.icon" aria-hidden="true" />
               <span>{{ item.label }}</span>
               <span v-if="item.badge" class="nav-badge">
                 {{ item.badge }}
@@ -40,12 +40,12 @@
 
           <div class="sidebar-bottom">
             <button class="nav-item" @click="navigateToProfile">
-              <ion-icon :icon="personOutline" />
+              <ion-icon :icon="personOutline" aria-hidden="true" />
               <span>My Profile</span>
             </button>
 
             <button class="nav-item logout" @click="handleLogout">
-              <ion-icon :icon="logOutOutline" />
+              <ion-icon :icon="logOutOutline" aria-hidden="true" />
               <span>Sign out</span>
             </button>
 
@@ -56,12 +56,12 @@
         </aside>
 
         <!-- Main content -->
-        <main class="main-content">
+        <div class="main-content">
 
           <header class="topbar">
             <div class="topbar-left">
               <button ref="mobileMenuButton" class="mobile-menu-btn" aria-label="Toggle workspace navigation" aria-controls="staff-navigation" :aria-expanded="mobileMenu" @click="toggleMobileMenu">
-                <ion-icon :icon="menuOutline" />
+                <ion-icon :icon="menuOutline" aria-hidden="true" />
               </button>
 
               <div>
@@ -109,8 +109,8 @@
                 <div class="stat-card">
                   <div class="stat-top">
                     <span>Total MSMEs</span>
-                    <div class="stat-icon blue">
-                      <ion-icon :icon="businessOutline" />
+                    <div class="stat-icon">
+                      <ion-icon :icon="businessOutline" aria-hidden="true" />
                     </div>
                   </div>
                   <h2>{{ summary?.businessCount ?? '—' }}</h2>
@@ -120,8 +120,8 @@
                 <div class="stat-card">
                   <div class="stat-top">
                     <span>Assessments</span>
-                    <div class="stat-icon green">
-                      <ion-icon :icon="checkmarkCircleOutline" />
+                    <div class="stat-icon">
+                      <ion-icon :icon="checkmarkCircleOutline" aria-hidden="true" />
                     </div>
                   </div>
                   <h2>{{ summary?.assessmentCount ?? '—' }}</h2>
@@ -131,8 +131,8 @@
                 <div class="stat-card">
                   <div class="stat-top">
                     <span>Technology Matches</span>
-                    <div class="stat-icon purple">
-                      <ion-icon :icon="hardwareChipOutline" />
+                    <div class="stat-icon">
+                      <ion-icon :icon="hardwareChipOutline" aria-hidden="true" />
                     </div>
                   </div>
                   <h2>{{ summary?.recommendationCount ?? '—' }}</h2>
@@ -150,7 +150,7 @@
                       <h3>Assessment Overview</h3>
                       <p>Readiness and recommendation totals</p>
                     </div>
-                    <ion-icon :icon="analyticsOutline" />
+                    <ion-icon :icon="analyticsOutline" aria-hidden="true" />
                   </div>
 
                   <div v-if="summary" class="overview-stats">
@@ -167,7 +167,7 @@
                       <h3>Case Tracking</h3>
                       <p>Expert referrals in progress.</p>
                     </div>
-                    <ion-icon :icon="pulseOutline" />
+                    <ion-icon :icon="pulseOutline" aria-hidden="true" />
                   </div>
 
                   <div class="overview-stats">
@@ -190,8 +190,8 @@
                     class="quick-card"
                     @click="setPage(role === 'admin' ? 'User Management' : 'MSME Applications')"
                   >
-                    <div class="quick-icon blue">
-                      <ion-icon :icon="peopleOutline" />
+                    <div class="quick-icon">
+                      <ion-icon :icon="peopleOutline" aria-hidden="true" />
                     </div>
                     <strong>
                       {{ role === 'admin' ? 'Manage Users' : 'MSME Applications' }}
@@ -203,8 +203,8 @@
                     class="quick-card"
                     @click="setPage('Assessments')"
                   >
-                    <div class="quick-icon orange">
-                      <ion-icon :icon="clipboardOutline" />
+                    <div class="quick-icon">
+                      <ion-icon :icon="clipboardOutline" aria-hidden="true" />
                     </div>
                     <strong>Assessments</strong>
 
@@ -214,8 +214,8 @@
                     class="quick-card"
                     @click="setPage('Technology Recommendations')"
                   >
-                    <div class="quick-icon purple">
-                      <ion-icon :icon="bulbOutline" />
+                    <div class="quick-icon">
+                      <ion-icon :icon="bulbOutline" aria-hidden="true" />
                     </div>
                     <strong>Technology Matching</strong>
 
@@ -225,8 +225,8 @@
                     class="quick-card"
                     @click="router.push('/reports')"
                   >
-                    <div class="quick-icon green">
-                      <ion-icon :icon="documentTextOutline" />
+                    <div class="quick-icon">
+                      <ion-icon :icon="documentTextOutline" aria-hidden="true" />
                     </div>
                     <strong>Reports</strong>
 
@@ -255,7 +255,7 @@
 
             <section v-else class="content-card module-placeholder">
               <div class="placeholder-icon">
-                <ion-icon :icon="currentIcon" />
+                <ion-icon :icon="currentIcon" aria-hidden="true" />
               </div>
 
               <h2>{{ activePage }}</h2>
@@ -271,7 +271,7 @@
             </section>
 
           </div>
-        </main>
+        </div>
 
       </div>
     </ion-content>
@@ -557,7 +557,7 @@ onMounted(async () => {
 .nav-label {
   color: #a9bfd4;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 1.2px;
   margin: 25px 10px 12px;
 }
@@ -576,13 +576,13 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 12px;
-  border-radius: 8px;
+  border-radius: var(--mp-radius-md);
   padding: 0 12px;
   text-align: left;
-  font-size: 11px;
+  font-size: 13px;
   width: 100%;
   cursor: pointer;
-  transition: .2s;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .nav-item ion-icon {
@@ -603,11 +603,12 @@ onMounted(async () => {
 
 .nav-badge {
   margin-left: auto;
-  font-size: 9px;
-  background: #e99b36;
-  color: white;
-  padding: 3px 7px;
-  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #9a5400;
+  color: #ffffff;
+  padding: 2px 8px;
+  border-radius: var(--mp-radius-sm);
 }
 
 .sidebar-bottom {
@@ -657,12 +658,12 @@ onMounted(async () => {
   color: var(--mp-ink);
   font-size: 17px;
   margin: 0 0 5px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .topbar-left p {
-  color: #8a9bad;
-  font-size: 10px;
+  color: var(--mp-muted);
+  font-size: 12px;
   margin: 0;
 }
 
@@ -715,14 +716,14 @@ onMounted(async () => {
   color: var(--mp-accent);
   font-size: 12px;
   letter-spacing: 1.2px;
-  font-weight: 800;
+  font-weight: 700;
   margin-bottom: 10px;
 }
 
 .welcome-section h1 {
   color: var(--mp-ink);
   font-size: 27px;
-  font-weight: 850;
+  font-weight: 700;
   margin: 0 0 9px;
 }
 
@@ -765,36 +766,18 @@ onMounted(async () => {
 .quick-icon {
   width: 37px;
   height: 37px;
-  border-radius: 9px;
+  border-radius: var(--mp-radius-md);
+  background: var(--mp-accent-soft);
+  color: var(--mp-accent);
   display: grid;
   place-items: center;
   font-size: 18px;
   flex-shrink: 0;
 }
 
-.blue {
-  background: #e7f1fc;
-  color: var(--mp-accent);
-}
-
-.orange {
-  background: #fff2df;
-  color: #d88a22;
-}
-
-.green {
-  background: #e3f6ed;
-  color: #21966a;
-}
-
-.purple {
-  background: #f0eaff;
-  color: #7954c8;
-}
-
 .stat-card h2 {
   font-size: 27px;
-  font-weight: 850;
+  font-weight: 700;
   color: var(--mp-ink);
   margin: 20px 0 6px;
 }
@@ -831,7 +814,7 @@ onMounted(async () => {
 .section-heading h3 {
   color: var(--mp-ink);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
   margin: 0 0 6px;
 }
 
@@ -869,8 +852,8 @@ onMounted(async () => {
 }
 
 .empty-state p {
-  color: #9aa9b8;
-  font-size: 10px;
+  color: var(--mp-muted);
+  font-size: 13px;
   max-width: 260px;
   line-height: 1.6;
 }
@@ -902,16 +885,16 @@ onMounted(async () => {
   gap: 10px;
   background: white;
   border: 1px solid #e8edf3;
-  border-radius: 11px;
+  border-radius: var(--mp-radius-lg);
   padding: 19px;
   text-align: left;
   cursor: pointer;
-  transition: .2s;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .quick-card:hover {
   border-color: var(--mp-accent);
-  transform: translateY(-2px);
+  background: var(--mp-bg);
 }
 
 .quick-card strong {
@@ -938,7 +921,7 @@ onMounted(async () => {
 .placeholder-icon {
   width: 65px;
   height: 65px;
-  border-radius: 15px;
+  border-radius: var(--mp-radius-lg);
   background: #e7f1fc;
   color: var(--mp-accent);
   display: grid;
@@ -953,8 +936,8 @@ onMounted(async () => {
 }
 
 .module-placeholder p {
-  color: #8292a3;
-  font-size: 12px;
+  color: var(--mp-muted);
+  font-size: 14px;
   margin-bottom: 20px;
 }
 
@@ -980,7 +963,6 @@ onMounted(async () => {
     left: -280px;
     top: 0;
     height: 100%;
-    transition: left .25s;
   }
 
   .sidebar.sidebar-open {
@@ -1088,7 +1070,7 @@ onMounted(async () => {
   .sidebar-scrim { display: block; position: fixed; inset: 0; z-index: 9; background: #101b2b99; }
 }
 @media (max-width: 480px) { .staff-priority { grid-template-columns: minmax(0, 1fr); } .module-panel { padding: 13px; } .stat-top > span { font-size: 11px; } }
-@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sidebar, .nav-item, .quick-card { transition: none; } }
 .nav-item { font-size: 13px; }
 .welcome-section p, .card-heading p, .stat-card p { color: var(--mp-muted); font-size: 13px; }
 .topbar-left :is(h1, h2) { font-size: clamp(16px, 3.5vw, 20px); }
